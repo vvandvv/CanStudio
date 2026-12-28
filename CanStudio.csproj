@@ -33,9 +33,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <!-- 设备配置模板：发布到 devices\USBCAN-type.json，需按实际设备改名/改参数 -->
-    <Content Include="Templates\USBCAN-type.json">
-      <Link>devices\USBCAN-type.json</Link>
+    <!-- 设备配置样模板：发布到 devices\USBCAN-sample.json，需按实际设备改名/改参数 -->
+    <Content Include="Templates\USBCAN-sample.json">
+      <Link>devices\USBCAN-sample.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
