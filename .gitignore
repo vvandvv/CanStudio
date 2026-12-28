@@ -1,0 +1,18 @@
+# 构建产物
+bin/
+obj/
+.vs/
+
+# 发布的运行时目录（由 dotnet publish 生成）
+app/
+
+# 本地工具/编辑器
+*.user
+*.suo
+*.DotSettings.user
+
+# 录制与导出文件（本机数据，不进仓库）
+record.current.csv
+*.current.csv
+/*.csv
+trans_config.export.json

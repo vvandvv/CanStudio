@@ -1,0 +1,158 @@
+using System;
+using System.ComponentModel;
+using System.Linq;
+using System.Windows.Media;
+using CanStudio.Interop;
+
+namespace CanStudio.Can
+{
+    /// <summary>报文来源，用于在接收列表里用颜色区分是谁发的。</summary>
+    public enum FrameSource
+    {
+        None = 0,
+        Manual = 1,   // 手动触发页的发送组（蓝）
+        Replay = 2,   // 录制回放（橙）
+        Program = 3,  // 程序回放（紫）
+        Expect = 4    // 命中预期回复（红）
+    }
+
+    /// <summary>一条 CAN 报文（同时用于收发显示与导出）。</summary>
+    public sealed class CanFrame : INotifyPropertyChanged
+    {
+        private static readonly Brush ManualBrush = Frozen(Color.FromRgb(0x25, 0x63, 0xEB));
+        private static readonly Brush ReplayBrush = Frozen(Color.FromRgb(0xF5, 0x9E, 0x0B));
+        private static readonly Brush ProgramBrush = Frozen(Color.FromRgb(0x8B, 0x5C, 0xF6));
+        private static readonly Brush ExpectBrush = Frozen(Color.FromRgb(0xDC, 0x26, 0x26));
+
+        private FrameSource _source;
+
+        public DateTime Time { get; set; }
+        public uint Channel { get; set; }
+        public string Dir { get; set; }
+        public bool Extended { get; set; }
+        public bool Remote { get; set; }
+        public uint Id { get; set; }
+        public byte[] Data { get; set; }
+        public int Dlc { get; set; }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        public CanFrame()
+        {
+            Dir = "RX";
+            Data = new byte[0];
+        }
+
+        /// <summary>来源标记，变化时通知界面刷新颜色。</summary>
+        public FrameSource Source
+        {
+            get { return _source; }
+            set
+            {
+                if (_source == value) return;
+                _source = value;
+                Raise("Source");
+                Raise("SourceText");
+                Raise("SourceBrush");
+            }
+        }
+
+        public string SourceText
+        {
+            get
+            {
+                switch (_source)
+                {
+                    case FrameSource.Manual: return "手动";
+                    case FrameSource.Replay: return "回放";
+                    case FrameSource.Program: return "程序";
+                    case FrameSource.Expect: return "预期";
+                    default: return string.Empty;
+                }
+            }
+        }
+
+        public Brush SourceBrush
+        {
+            get
+            {
+                switch (_source)
+                {
+                    case FrameSource.Manual: return ManualBrush;
+                    case FrameSource.Replay: return ReplayBrush;
+                    case FrameSource.Program: return ProgramBrush;
+                    case FrameSource.Expect: return ExpectBrush;
+                    default: return Brushes.Transparent;
+                }
+            }
+        }
+
+        private static Brush Frozen(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
+        private void Raise(string name)
+        {
+            var handler = PropertyChanged;
+            if (handler != null) handler(this, new PropertyChangedEventArgs(name));
+        }
+
+        public string TimeText
+        {
+            get { return Time.ToString("HH:mm:ss.fff"); }
+        }
+
+        public string IdText
+        {
+            get { return Extended ? Id.ToString("X8") : Id.ToString("X3"); }
+        }
+
+        public string FrameTypeText
+        {
+            get { return (Extended ? "扩展" : "标准") + (Remote ? "/远程" : ""); }
+        }
+
+        public string ChannelText
+        {
+            get { return "CH" + (Channel + 1); }
+        }
+
+        public string DataText
+        {
+            get
+            {
+                if (Data == null || Data.Length == 0) return string.Empty;
+                return string.Join(" ", Data.Select(b => b.ToString("X2")));
+            }
+        }
+
+        public string ToCsv()
+        {
+            return string.Format("{0},{1},{2},{3},{4},{5},\"{6}\"",
+                Time.ToString("HH:mm:ss.fff"), Channel + 1, Dir, FrameTypeText, IdText, Dlc, DataText);
+        }
+
+        /// <summary>转换为驱动需要的结构体。</summary>
+        public VciCanObj ToVciObject()
+        {
+            var obj = new VciCanObj();
+            obj.Id = Id;
+            obj.TimeFlag = 0;
+            obj.SendType = 0;
+            obj.RemoteFlag = (byte)(Remote ? 1 : 0);
+            obj.ExternFlag = (byte)(Extended ? 1 : 0);
+            obj.DataLen = (byte)Math.Min(Dlc, 8);
+            obj.Data = new byte[8];
+            obj.Reserved = new byte[3];
+            if (Data != null)
+            {
+                int count = Math.Min(Data.Length, 8);
+                for (int i = 0; i < count; i++) obj.Data[i] = Data[i];
+            }
+            return obj;
+        }
+    }
+}

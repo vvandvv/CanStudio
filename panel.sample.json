@@ -1,0 +1,52 @@
+{
+  "name": "整车控制面板示例",
+  "channel": 1,
+  "extended": true,
+  "groups": [
+    {
+      "title": "电源与模式",
+      "columns": 3,
+      "items": [
+        {
+          "label": "上电",
+          "id": "18FF01A0",
+          "data": "01 00 00 00 00 00 00 00",
+          "note": "示例：上电命令"
+        },
+        {
+          "label": "下电",
+          "id": "18FF01A0",
+          "data": "00 00 00 00 00 00 00 00",
+          "note": "示例：下电命令"
+        },
+        {
+          "label": "进入就绪",
+          "id": "18FF01A0",
+          "data": "02 01",
+          "note": "示例：切换工作模式"
+        }
+      ]
+    },
+    {
+      "title": "标准帧与通道覆盖",
+      "columns": 2,
+      "items": [
+        {
+          "label": "查询状态 0x123",
+          "id": "123",
+          "data": "01 02 03 04",
+          "extended": false,
+          "note": "标准帧，使用顶层默认通道 CH1"
+        },
+        {
+          "label": "心跳 0x7DF（CH2）",
+          "id": "0x7DF",
+          "data": "3E 00",
+          "extended": false,
+          "channel": 2,
+          "note": "标准帧，覆盖为 CH2"
+        }
+      ]
+    }
+  ]
+}
