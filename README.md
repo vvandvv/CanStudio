@@ -172,9 +172,9 @@ dt_ms,ch,id,ext,rtr,dlc,data
 
 程序按“**设备名 = 文件名**”读取设备配置：Attach 时用检测到的设备名去找 `devices\<设备名>.json`；文件不存在就按默认值新建一份并写盘（例如本机设备叫 `USBCAN-II`，对应 `devices\USBCAN-II.json`）。
 
-仓库里只放了模板 [devices/USBCAN-type.json](devices/USBCAN-type.json)，**它不能直接使用**，原因有三：
+仓库里只放了模板 [Templates/USBCAN-type.json](Templates/USBCAN-type.json)（发布时会拷到 `app\devices\USBCAN-type.json`），**它不能直接使用**，原因有三：
 
-1. **文件名必须等于你的设备名**。模板叫 `USBCAN-type.json`，程序不会去读它，而是给你新建一个 `<你的设备名>.json`（默认 500 kbps、正常模式），所以你改模板前要先把它复制/改名成 `<你的设备名>.json` 覆盖掉；
+1. **文件名必须等于你的设备名**。模板叫 `USBCAN-type.json`，程序不会去读它，而是给你新建一个 `<你的设备名>.json`（默认 500 kbps、正常模式），所以你改模板前要先把它复制/改名成 `<你的设备名>.json`；
 2. **`type` / `index` 是硬件相关的**。模板里的 `type: 4`、`index: 0` 只是 USBCAN-II 的常见取值，换设备型号或插了多台时，这两个值不一样；
 3. **通道速率/模式/滤波要按你的总线来**。模板写的是 500 kbps / normal / 不滤波，如果实际总线是 250 kbps、或另一路要听总线，必须在文件里改，否则收不到正确报文。
 
@@ -212,7 +212,7 @@ CanStudio/
 ├─ Controls/                SendGroupPanel（发送组）、SuggestBox（带历史的输入框）
 ├─ Can/                     CanFrame、CanDevice、IdFilter、PlaybackFile 等
 ├─ Devices/                 设备描述与 USBCAN 适配（DeviceProfile 读写 devices\*.json）
-├─ devices/USBCAN-type.json 设备配置模板（发布后进 app\devices\，需改名/改参数，见 5.4）
+├─ Templates/USBCAN-type.json 设备配置模板（csproj 里 Link 到发布目录的 devices\）
 ├─ Interop/                 ControlCAN.dll P/Invoke 封装
 ├─ Panel/                   控制面板构建
 ├─ Microsoft.VC90.CRT/MFC/  VC2008 私有程序集（运行必需）

@@ -1,0 +1,25 @@
+{
+  "name": "USBCAN-type",
+  "type": 4,
+  "index": 0,
+  "channels": [
+    {
+      "index": 1,
+      "enabled": true,
+      "bitrate": "500 kbps",
+      "mode": "normal",
+      "filterEnabled": false,
+      "accCode": "00000000",
+      "accMask": "FFFFFFFF"
+    },
+    {
+      "index": 2,
+      "enabled": true,
+      "bitrate": "500 kbps",
+      "mode": "normal",
+      "filterEnabled": false,
+      "accCode": "00000000",
+      "accMask": "FFFFFFFF"
+    }
+  ]
+}
