@@ -209,6 +209,7 @@ app\devices\
 
 ```
 CanStudio/
+├─ CanStudio.ico            应用图标（嵌入 exe + 窗口标题栏/任务栏）
 ├─ App.xaml(.cs)            程序入口、全局异常兜底（写 crash.log）
 ├─ MainWindow.xaml(.cs)     主界面：收发页、UDS、控制面板、关于
 ├─ Controls/                SendGroupPanel（发送组）、SuggestBox（带历史的输入框）

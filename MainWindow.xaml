@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:CanStudio.Controls"
         Title="CanStudio · USB-CAN 调试台"
+        Icon="CanStudio.ico"
         Height="780" Width="1420"
         WindowStartupLocation="CenterScreen"
         FontFamily="Microsoft YaHei UI" FontSize="13"

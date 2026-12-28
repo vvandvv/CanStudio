@@ -10,8 +10,13 @@
     <AssemblyName>CanStudio</AssemblyName>
     <RootNamespace>CanStudio</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <ApplicationIcon />
+    <ApplicationIcon>CanStudio.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 应用图标：既嵌入 exe 资源，也作为 WPF 资源供窗口标题栏/任务栏使用 -->
+    <Resource Include="CanStudio.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- 32 位 ControlCAN.dll 与 exe 同目录；把 DLL 放到本工程根目录即可自动拷贝 -->
