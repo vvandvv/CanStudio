@@ -1,0 +1,201 @@
+# CanStudio · USB-CAN 调试台
+
+基于 WPF（.NET 8 / x86）的 USBCAN-II 收发调试工具，用于 CAN 报文的手动发送、录制回放、预期回复检查与接收分析。
+
+---
+
+## 1. 环境要求
+
+### 开发环境
+
+| 项目 | 要求 |
+|---|---|
+| 操作系统 | Windows 10 / 11（x64 即可） |
+| SDK | .NET 8 SDK（含 WPF 支持） |
+| IDE | Visual Studio 2022（推荐，勾选“.NET 桌面开发”），或 VS Code + C# Dev Kit |
+| 目标平台 | **x86（32 位）**，因为厂商库 `ControlCAN.dll` 只有 32 位版本 |
+
+### 运行环境
+
+| 项目 | 要求 |
+|---|---|
+| 操作系统 | Windows 10 / 11 |
+| 运行时 | .NET 8 Desktop Runtime **x86**（框架依赖发布时需要；见第 3 节的自包含发布可免装） |
+| 硬件 | USBCAN-II（或其他兼容 ControlCAN 的 USBCAN 设备），需要先装好厂商驱动 |
+| VC 运行库 | **不需要**单独安装 VC++ 2008 运行库，仓库已内置 `Microsoft.VC90.CRT` / `Microsoft.VC90.MFC` 私有程序集 |
+
+> 注意：程序必须保持 **x86**。改成 AnyCPU/x64 会因为 32 位 `ControlCAN.dll` 无法加载而连接设备失败。
+
+---
+
+## 2. 编译
+
+### 命令行（推荐，脚本化）
+
+```powershell
+cd C:\Toolx\CanStudio
+
+# 编译（产物在 bin\Release\net8.0-windows\）
+dotnet build -c Release
+
+# 发布到 app\ 目录（可直接运行/分发）
+dotnet publish -c Release -o app
+```
+
+发布前如果 `app\CanStudio.exe` 正在运行，需要先关掉，否则会报文件被占用：
+
+```powershell
+Get-Process CanStudio -ErrorAction SilentlyContinue | Stop-Process -Force
+dotnet publish -c Release -o app
+```
+
+### Visual Studio 2022
+
+1. 打开 [CanStudio.csproj](CanStudio.csproj)；
+2. 配置选 `Release`、平台 `x86`（项目已固定 `<PlatformTarget>x86</PlatformTarget>`，一般不用改）；
+3. `F5` 调试运行，或右键“发布”输出到 `app\`。
+
+---
+
+## 3. 部署
+
+### 方式 A：框架依赖发布（体积小，目标机需装运行时）
+
+```powershell
+dotnet publish -c Release -o app
+```
+
+1. 把整个 `app\` 目录拷到目标机（可任意路径）；
+2. 目标机安装 **.NET 8 Desktop Runtime（x86）**；
+3. 双击 `app\CanStudio.exe` 运行。
+
+`app\` 目录里必须齐这些东西（`publish` 会自动带上）：
+
+```
+app\
+├─ CanStudio.exe                    主程序
+├─ CanStudio.dll / *.json / *.pdb   程序集与配置
+├─ ControlCAN.dll                   厂商设备库（32 位，必需）
+├─ Microsoft.VC90.CRT\              VC2008 运行库（私有部署，必需）
+├─ Microsoft.VC90.MFC\
+├─ panel.sample.json                控制面板示例
+└─ devices\                         设备配置（首次运行按需生成/读取）
+```
+
+### 方式 B：自包含发布（目标机免装运行时）
+
+```powershell
+dotnet publish -c Release -r win-x86 --self-contained true -o app
+```
+
+产物约大 70MB，但目标机不需要装 .NET 运行时，适合给现场/测试同事直接使用。
+
+---
+
+## 4. 快速上手
+
+1. 顶部选择设备（`USBCAN-II`）→ 点 **Attach**，通道速率按需选（默认 500 kbps / 正常模式）；
+2. 左侧三个页签互斥，同一时刻只有一页在向总线发送：
+   - **手动触发**：公共 `通道 / 类型 / DLC` + 若干“消息组”，每组配 `帧ID + 数据 + 模式（单次/循环/随机）+ 参数`；`触发` 后按钮变 `停止`，右侧 `成功/已发` 统计；
+   - **录制回放**：选择 CSV（或 `上次录制`），设通道/倍速/循环，`开始` 回放；
+   - **程序回放**：按 `app\programplay\*.json` 的步骤编排发送（当前为占位说明，下一阶段实现）。
+3. 右侧接收列表：`ID 过滤`（逗号=或、`X/*/?` 通配一位十六进制、`a~b` 范围）、`关注` 气泡、`保留` 条数、`跟随最新`、`暂停/继续`、`清空`、`开始录制`、`导出 CSV`；
+4. 接收列表左键点某条 → 下方分屏“快照”窗口显示该条上下各 10 条（列表继续滚动）；右键关闭快照并回到底部跟随；
+5. 列表“来源”列用颜色区分发送来源：**手动=蓝**、**录制回放=橙**、**程序回放=紫（预留）**、**命中预期回复=红**。
+
+---
+
+## 5. 配置文件与数据文件
+
+均为 UTF-8。相对路径都相对 `CanStudio.exe` 所在目录。
+
+### 5.1 发送配置 `trans_config.current.json`（导入用）
+
+点“导入配置”读取，格式示例：
+
+```json
+{
+  "Channel": 1,
+  "Type": 1,
+  "Dlc": 8,
+  "Groups": [
+    { "Id": "18FF0001", "Data": "00 11 22 33 44 55 66 77", "Mode": 1, "Count": 5, "Interval": 200 }
+  ],
+  "Expectations": [
+    { "Id": "18FF0003", "Group": 0, "Window": 500 }
+  ]
+}
+```
+
+- `Type`：0 标准数据帧 / 1 扩展数据帧 / 2 标准远程帧 / 3 扩展远程帧；
+- `Mode`：0 单次 / 1 循环 / 2 随机（随机再带 `Dist` 与分布参数）；
+- `Window`：预期回复的检查窗口（毫秒，200/500/800）。
+
+“导出配置”写到 `trans_config.export.json`（每次覆盖），**不会**改 `trans_config.current.json`。
+
+### 5.2 录制文件 `record.current.csv`（录制回放用）
+
+“开始录制”只记录**手动触发页发出**的帧，停止时保存：
+
+```csv
+dt_ms,ch,id,ext,rtr,dlc,data
+0,1,18FF0001,1,0,8,00 11 22 33 44 55 66 77
+12,1,18FF0002,1,0,8,AA BB 00 00 00 00 00 00
+```
+
+- `dt_ms`：与上一帧的间隔（毫秒）；`ch`：1/2；`ext`/`rtr`：0/1；
+- 回放时通道统一用界面里选的通道，文件里的 `ch` 仅作记录；
+- 回放器同时兼容接收列表“导出 CSV”的格式（`Time,Channel,Dir,Type,Id,Dlc,Data`，按时间列自动算间隔）。
+
+### 5.3 程序回放 `app\programplay\*.json`（规划中）
+
+思路与手动页的“组 + 模式”一致，外加顺序/延迟/嵌套循环：
+
+```json
+{
+  "version": 1,
+  "name": "上电流程",
+  "channel": 1,
+  "type": "ext",
+  "dlc": 8,
+  "loop": 1,
+  "steps": [
+    { "delay": 100 },
+    { "id": "18FF0001", "data": "00 11 22 33 44 55 66 77", "mode": "single" },
+    { "id": "18FF0002", "data": "AA BB", "mode": "cycle", "count": 5, "interval": 200 },
+    { "loop": 3, "steps": [ { "id": "18FF0010", "data": "01" }, { "delay": 50 } ] }
+  ]
+}
+```
+
+---
+
+## 6. 目录结构
+
+```
+CanStudio/
+├─ App.xaml(.cs)            程序入口、全局异常兜底（写 crash.log）
+├─ MainWindow.xaml(.cs)     主界面：收发页、UDS、控制面板、关于
+├─ Controls/                SendGroupPanel（发送组）、SuggestBox（带历史的输入框）
+├─ Can/                     CanFrame、CanDevice、IdFilter、PlaybackFile 等
+├─ Devices/                 设备描述与 USBCAN 适配
+├─ Interop/                 ControlCAN.dll P/Invoke 封装
+├─ Panel/                   控制面板构建
+├─ Microsoft.VC90.CRT/MFC/  VC2008 私有程序集（运行必需）
+├─ ControlCAN.dll           厂商 32 位库（必需）
+└─ panel.sample.json        控制面板示例配置
+```
+
+构建产物 `bin/`、`obj/`、发布目录 `app/`、录制/导出数据均已在 [.gitignore](.gitignore) 中排除。
+
+---
+
+## 7. 常见问题
+
+| 现象 | 原因 / 处理 |
+|---|---|
+| `Attach` 后提示找不到设备 | 确认设备驱动已装、USB 已插好；确认程序是 x86 版本 |
+| 发送失败：通道未启动 | 先 Attach，并在顶部把对应通道打开且速率与总线上其他节点一致 |
+| `dotnet publish` 报文件被占用 | 先 `Get-Process CanStudio | Stop-Process -Force` 再发布 |
+| 双击 exe 报缺少 .NET | 装 .NET 8 Desktop Runtime **x86**，或改用自包含发布（第 3 节方式 B） |
+| 界面报错弹窗“操作失败” | 详情见 `app\crash.log`，附带完整异常堆栈 |
