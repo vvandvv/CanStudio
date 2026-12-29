@@ -912,6 +912,13 @@ namespace CanStudio
             // 暂停时画面本来就不动，不需要镜像快照
             if (_paused) return;
 
+            // 快照只对“全部帧”有意义：合并同 ID / 只显示变化 时列表不是逐帧流水，快照会失真
+            if (CmbTraceMode.SelectedIndex != 0)
+            {
+                Status("该显示模式下不提供快照：切回“全部帧”后再点某条报文");
+                return;
+            }
+
             var row = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject);
             if (row == null) return;
 
@@ -1550,6 +1557,8 @@ namespace CanStudio
         /// <summary>显示模式：全部帧 / 合并同 ID / 只显示变化。</summary>
         private void CmbTraceMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // 离开“全部帧”时快照已经没有参考价值，顺手关掉
+            if (CmbTraceMode.SelectedIndex != 0) CloseSnapshot();
             RebuildVisible();
         }
 

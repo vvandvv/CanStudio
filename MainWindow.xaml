@@ -249,7 +249,7 @@
                 <TextBlock Grid.Column="3" Text="显示" VerticalAlignment="Center" Margin="12,0,6,0"/>
                 <ComboBox Grid.Column="4" x:Name="CmbTraceMode" SelectedIndex="0"
                           SelectionChanged="CmbTraceMode_SelectionChanged"
-                          ToolTip="合并同 ID：周期帧合成一行并显示次数/周期；只显示变化：数据没变的重复帧不入列表">
+                          ToolTip="合并同 ID：周期帧合成一行并显示次数/周期；只显示变化：数据没变的重复帧不入列表。左键快照只在“全部帧”下可用">
                   <ComboBoxItem Content="全部帧"/>
                   <ComboBoxItem Content="合并同 ID"/>
                   <ComboBoxItem Content="只显示变化"/>
