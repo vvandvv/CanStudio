@@ -599,59 +599,6 @@ namespace CanStudio
 
         // ---------------- 刷新界面 ----------------
 
-        /// <summary>正在把滚动位置同步给覆盖式滚动条（避免回环）。</summary>
-        private bool _txScrollSyncing;
-
-        /// <summary>手动触发页滚动时，把手动滚动的滚动条位置/范围同步过去。</summary>
-        private void TxScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
-        {
-            if (TxScroll == null || TxScrollBar == null) return;
-
-            _txScrollSyncing = true;
-            try
-            {
-                TxScrollBar.Maximum = Math.Max(0, TxScroll.ScrollableHeight);
-                TxScrollBar.ViewportSize = TxScroll.ViewportHeight;
-                TxScrollBar.LargeChange = Math.Max(20, TxScroll.ViewportHeight * 0.9);
-                TxScrollBar.Value = TxScroll.VerticalOffset;
-                TxScrollBar.Visibility = TxScroll.ScrollableHeight > 1 ? Visibility.Visible : Visibility.Collapsed;
-            }
-            finally
-            {
-                _txScrollSyncing = false;
-            }
-        }
-
-        private void TxScrollBar_Scroll(object sender, ScrollEventArgs e)
-        {
-            if (_txScrollSyncing || TxScroll == null) return;
-
-            switch (e.ScrollEventType)
-            {
-                case ScrollEventType.SmallIncrement:
-                    TxScroll.ScrollToVerticalOffset(TxScroll.VerticalOffset + 24);
-                    break;
-                case ScrollEventType.SmallDecrement:
-                    TxScroll.ScrollToVerticalOffset(TxScroll.VerticalOffset - 24);
-                    break;
-                case ScrollEventType.LargeIncrement:
-                    TxScroll.ScrollToVerticalOffset(TxScroll.VerticalOffset + TxScroll.ViewportHeight * 0.9);
-                    break;
-                case ScrollEventType.LargeDecrement:
-                    TxScroll.ScrollToVerticalOffset(TxScroll.VerticalOffset - TxScroll.ViewportHeight * 0.9);
-                    break;
-                case ScrollEventType.First:
-                    TxScroll.ScrollToTop();
-                    break;
-                case ScrollEventType.Last:
-                    TxScroll.ScrollToBottom();
-                    break;
-                default:
-                    TxScroll.ScrollToVerticalOffset(e.NewValue);
-                    break;
-            }
-        }
-
         private void FlushTimer_Tick(object sender, EventArgs e)
         {
             int drained = 0;

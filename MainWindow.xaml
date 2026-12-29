@@ -67,11 +67,9 @@
                           SelectionChanged="TxTabs_SelectionChanged">
 
               <TabItem Header="手动触发">
-                <!-- 滚动条改成覆盖式：出现时浮在右侧，不占用内容宽度，避免导入配置后整页左右跳动 -->
-                <Grid Margin="0,8,0,0">
-                  <ScrollViewer x:Name="TxScroll" VerticalScrollBarVisibility="Hidden"
-                                HorizontalScrollBarVisibility="Disabled"
-                                ScrollChanged="TxScroll_ScrollChanged">
+                <!-- 不显示竖向滚动条（内容超出用滚轮滚），避免出现滚动条时挤压内容宽度 -->
+                <ScrollViewer VerticalScrollBarVisibility="Hidden"
+                              HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
                   <StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
                       <Button x:Name="BtnImportConfig" Content="导入配置" Width="76" Height="22" FontSize="12"
@@ -147,12 +145,7 @@
                     <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#FF9CA3AF" LineHeight="16"
                                Text="绿=窗口内收到回复，红=窗口内没收到，灰=已被冲掉/尚未触发。"/>
                   </StackPanel>
-                  </ScrollViewer>
-                  <ScrollBar x:Name="TxScrollBar" Orientation="Vertical" Width="10"
-                             HorizontalAlignment="Right" Margin="0,0,-6,0" Visibility="Collapsed"
-                             Minimum="0" Scroll="TxScrollBar_Scroll"
-                             ToolTip="内容超出时浮出显示，不挤压上面的布局"/>
-                </Grid>
+                </ScrollViewer>
               </TabItem>
 
               <TabItem Header="录制回放">
