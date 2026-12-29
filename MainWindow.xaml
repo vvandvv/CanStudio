@@ -227,40 +227,40 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="接收" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                  <TextBlock Text="ID 过滤" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                  <TextBox x:Name="TxtRxIdFilter" Width="490" FontFamily="Consolas"
-                           TextChanged="TxtRxIdFilter_TextChanged"
-                           ToolTip="逗号=或；X / * / ? 通配一位十六进制；a~b 范围。示例：0XXXXXXX,18XX80XX,05111111~05333333"/>
-                  <Button x:Name="BtnFilterToggle" Content="启用" Width="56" Margin="6,0,0,0"
-                          Click="BtnFilterToggle_Click"
-                          ToolTip="启用后按条件过滤列表；再点一次停用，恢复显示全部"/>
-                  <TextBlock Text="通道" VerticalAlignment="Center" Margin="10,0,6,0"/>
-                  <ComboBox x:Name="CmbRxChannel" Width="70" SelectedIndex="0"
+                  <TextBlock Text="方向" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <ComboBox x:Name="CmbRxDir" Width="62" SelectedIndex="0" Margin="0,0,14,0"
+                            SelectionChanged="CmbRxDir_SelectionChanged"
+                            ToolTip="只看接收 / 只看发送，方便确认面板帧到底发出去没有">
+                    <ComboBoxItem Content="全部"/>
+                    <ComboBoxItem Content="RX"/>
+                    <ComboBoxItem Content="TX"/>
+                  </ComboBox>
+                  <TextBlock Text="显示" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <ComboBox x:Name="CmbTraceMode" Width="104" SelectedIndex="0" Margin="0,0,14,0"
+                            SelectionChanged="CmbTraceMode_SelectionChanged"
+                            ToolTip="合并同 ID：周期帧合成一行并显示次数/周期；只显示变化：数据没变的重复帧不入列表">
+                    <ComboBoxItem Content="全部帧"/>
+                    <ComboBoxItem Content="合并同 ID"/>
+                    <ComboBoxItem Content="只显示变化"/>
+                  </ComboBox>
+                  <TextBlock Text="通道" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <ComboBox x:Name="CmbRxChannel" Width="66" SelectedIndex="0" Margin="0,0,14,0"
                             SelectionChanged="CmbRxChannel_SelectionChanged">
                     <ComboBoxItem Content="全部"/>
                     <ComboBoxItem Content="CH1"/>
                     <ComboBoxItem Content="CH2"/>
                   </ComboBox>
+                  <TextBlock Text="ID 过滤" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <TextBox x:Name="TxtRxIdFilter" Width="392" FontFamily="Consolas"
+                           TextChanged="TxtRxIdFilter_TextChanged"
+                           ToolTip="逗号=或；X / * / ? 通配一位十六进制；a~b 范围。示例：0XXXXXXX,18XX80XX,05111111~05333333"/>
+                  <Button x:Name="BtnFilterToggle" Content="启用" Width="56" Margin="6,0,0,0"
+                          Click="BtnFilterToggle_Click"
+                          ToolTip="启用后按条件过滤列表；再点一次停用，恢复显示全部"/>
                 </StackPanel>
               </Grid>
 
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <TextBlock Text="方向" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <ComboBox x:Name="CmbRxDir" Width="70" SelectedIndex="0" Margin="0,0,10,0"
-                          SelectionChanged="CmbRxDir_SelectionChanged"
-                          ToolTip="只看接收 / 只看发送，方便确认面板帧到底发出去没有">
-                  <ComboBoxItem Content="全部"/>
-                  <ComboBoxItem Content="RX"/>
-                  <ComboBoxItem Content="TX"/>
-                </ComboBox>
-                <TextBlock Text="显示" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <ComboBox x:Name="CmbTraceMode" Width="128" SelectedIndex="0" Margin="0,0,10,0"
-                          SelectionChanged="CmbTraceMode_SelectionChanged"
-                          ToolTip="合并同 ID：周期帧合成一行并显示次数/周期；只显示变化：数据没变的重复帧不入列表">
-                  <ComboBoxItem Content="全部帧"/>
-                  <ComboBoxItem Content="合并同 ID"/>
-                  <ComboBoxItem Content="只显示变化"/>
-                </ComboBox>
                 <TextBlock Text="关注" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <TextBox x:Name="TxtWatch" Width="150" FontFamily="Consolas" Margin="0,0,10,0"
                          TextChanged="TxtWatch_TextChanged"
