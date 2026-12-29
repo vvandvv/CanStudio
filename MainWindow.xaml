@@ -220,6 +220,7 @@
           <Border Grid.Column="1" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA"
                   BorderThickness="1" CornerRadius="6" Padding="14" Margin="12,0,0,0">
             <DockPanel>
+              <!-- 第一行：方向/显示/通道靠左定宽，ID 过滤占中间，启用靠右 -->
               <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto"/>
@@ -230,9 +231,8 @@
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="70"/>
                   <ColumnDefinition Width="Auto"/>
-                  <ColumnDefinition Width="Auto"/>
-                  <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="接收" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"
                            Margin="0,0,16,0"/>
@@ -259,8 +259,9 @@
                   <ComboBoxItem Content="CH1"/>
                   <ComboBoxItem Content="CH2"/>
                 </ComboBox>
-                <TextBlock Grid.Column="7" Text="ID 过滤" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                <TextBox Grid.Column="8" x:Name="TxtRxIdFilter" FontFamily="Consolas" Width="330"
+                <TextBlock Grid.Column="7" Text="ID 过滤" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                <TextBox Grid.Column="8" x:Name="TxtRxIdFilter" FontFamily="Consolas" MinWidth="220"
+                         VerticalContentAlignment="Center"
                          TextChanged="TxtRxIdFilter_TextChanged"
                          ToolTip="逗号=或；X / * / ? 通配一位十六进制；a~b 范围。示例：0XXXXXXX,18XX80XX,05111111~05333333"/>
                 <Button Grid.Column="9" x:Name="BtnFilterToggle" Content="启用" Width="56" Margin="6,0,0,0"
