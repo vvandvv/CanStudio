@@ -32,28 +32,46 @@
 
 ### 命令行（推荐，脚本化）
 
+源码与可执行程序是**分开**的：
+
+| 用途 | 目录 |
+| --- | --- |
+| 源码（仓库） | `C:\Toolx\CanStudio` |
+| 可运行程序（发布产物） | `C:\Toolx\CanStudioApp`（仓库外，不进 git） |
+
+最省事的方式是用仓库根目录的 [publish.ps1](publish.ps1)（会先关掉正在运行的实例，再发布到 `C:\Toolx\CanStudioApp`）：
+
+```powershell
+cd C:\Toolx\CanStudio
+.\publish.ps1                    # 框架依赖发布
+.\publish.ps1 -SelfContained     # 自包含发布（目标机免装运行时）
+.\publish.ps1 -OutDir D:\CanStudio   # 换输出目录
+```
+
+手动执行等价命令：
+
 ```powershell
 cd C:\Toolx\CanStudio
 
-# 编译（产物在 bin\Release\net8.0-windows\）
+# 编译（中间产物在 bin\Release\net8.0-windows\，仅供调试，不要直接分发）
 dotnet build -c Release
 
-# 发布到 app\ 目录（可直接运行/分发）
-dotnet publish -c Release -o app
+# 发布到 C:\Toolx\CanStudioApp\ 目录（可直接运行/分发）
+dotnet publish -c Release -o C:\Toolx\CanStudioApp
 ```
 
-发布前如果 `app\CanStudio.exe` 正在运行，需要先关掉，否则会报文件被占用：
+发布前如果 `C:\Toolx\CanStudioApp\CanStudio.exe` 正在运行，需要先关掉，否则会报文件被占用：
 
 ```powershell
 Get-Process CanStudio -ErrorAction SilentlyContinue | Stop-Process -Force
-dotnet publish -c Release -o app
+dotnet publish -c Release -o C:\Toolx\CanStudioApp
 ```
 
 ### Visual Studio 2022
 
 1. 打开 [CanStudio.csproj](CanStudio.csproj)；
 2. 配置选 `Release`、平台 `x86`（项目已固定 `<PlatformTarget>x86</PlatformTarget>`，一般不用改）；
-3. `F5` 调试运行，或右键“发布”输出到 `app\`。
+3. `F5` 调试运行，或右键“发布”输出到 `C:\Toolx\CanStudioApp\`。
 
 ---
 
@@ -62,17 +80,17 @@ dotnet publish -c Release -o app
 ### 方式 A：框架依赖发布（体积小，目标机需装运行时）
 
 ```powershell
-dotnet publish -c Release -o app
+dotnet publish -c Release -o C:\Toolx\CanStudioApp
 ```
 
-1. 把整个 `app\` 目录拷到目标机（可任意路径）；
+1. 把整个 `C:\Toolx\CanStudioApp\` 目录拷到目标机（可任意路径）；
 2. 目标机安装 **.NET 8 Desktop Runtime（x86）**；
-3. 双击 `app\CanStudio.exe` 运行。
+3. 双击 `C:\Toolx\CanStudioApp\CanStudio.exe` 运行。
 
-`app\` 目录里必须齐这些东西（`publish` 会自动带上）：
+`C:\Toolx\CanStudioApp\` 目录里必须齐这些东西（`publish` 会自动带上）：
 
 ```
-app\
+C:\Toolx\CanStudioApp\
 ├─ CanStudio.exe                    主程序
 ├─ CanStudio.dll / *.json / *.pdb   程序集与配置
 ├─ ControlCAN.dll                   厂商设备库（32 位，必需）
@@ -85,7 +103,7 @@ app\
 ### 方式 B：自包含发布（目标机免装运行时）
 
 ```powershell
-dotnet publish -c Release -r win-x86 --self-contained true -o app
+dotnet publish -c Release -r win-x86 --self-contained true -o C:\Toolx\CanStudioApp
 ```
 
 产物约大 70MB，但目标机不需要装 .NET 运行时，适合给现场/测试同事直接使用。
@@ -94,13 +112,13 @@ dotnet publish -c Release -r win-x86 --self-contained true -o app
 
 ## 4. 快速上手
 
-> **首次运行前请先准备设备配置**：把 `app\devices\USBCAN-sample.json` 复制一份并改名成你的设备名（如 `USBCAN-II.json`），按实际硬件改 `type / index / bitrate`；不改的话程序会按默认 500 kbps 新建一份配置，可能连不上/收不到报文（详见第 5.5 节）。
+> **首次运行前请先准备设备配置**：把 `C:\Toolx\CanStudioApp\devices\USBCAN-sample.json` 复制一份并改名成你的设备名（如 `USBCAN-II.json`），按实际硬件改 `type / index / bitrate`；不改的话程序会按默认 500 kbps 新建一份配置，可能连不上/收不到报文（详见第 5.5 节）。
 
 1. 顶部选择设备（`USBCAN-II`）→ 点 **Attach**，通道速率按需选（默认 500 kbps / 正常模式）；
 2. 左侧三个页签互斥，同一时刻只有一页在向总线发送：
    - **手动触发**：公共 `通道 / 类型 / DLC` + 若干“消息组”，每组配 `帧ID + 数据 + 模式（单次/循环/随机）+ 参数`；`触发` 后按钮变 `停止`，右侧 `成功/已发` 统计；
    - **录制回放**：选择 CSV（或 `上次录制`），设通道/倍速/循环，`开始` 回放；
-   - **程序回放**：按 `app\programplay\*.json` 的步骤编排发送（当前为占位说明，下一阶段实现）。
+   - **程序回放**：按 `C:\Toolx\CanStudioApp\programplay\*.json` 的步骤编排发送（当前为占位说明，下一阶段实现）。
 3. 右侧接收列表：`方向`（全部/RX/TX）、`显示`（全部帧 / 合并同 ID / 只显示变化）、`ID 过滤`（逗号=或、`X/*/?` 通配一位十六进制、`a~b` 范围）、`关注` 气泡、`保留` 条数、`跟随最新`、`暂停/继续`、`清空`、`开始录制`、`导出 CSV`；
    - **合并同 ID**：每个 方向+通道+ID 只占一行，`次数` 累加出现次数、`周期` 显示距上一条的毫秒间隔（看周期抖动）；
    - **只显示变化**：数据没变的重复帧不再入列表（周期帧刷屏时最有用）；
@@ -152,7 +170,7 @@ dt_ms,ch,id,ext,rtr,dlc,data
 - 回放时通道统一用界面里选的通道，文件里的 `ch` 仅作记录；
 - 回放器同时兼容接收列表“导出 CSV”的格式（`Time,Channel,Dir,Type,Id,Dlc,Data`，按时间列自动算间隔）。
 
-### 5.3 程序回放 `app\programplay\*.json`（规划中）
+### 5.3 程序回放 `C:\Toolx\CanStudioApp\programplay\*.json`（规划中）
 
 思路与手动页的“组 + 模式”一致，外加顺序/延迟/嵌套循环：
 
@@ -246,7 +264,7 @@ dt_ms,ch,id,ext,rtr,dlc,data
 - 未在信号库里找到的信号，按钮显示为灰色不可点，状态栏会提示可用 / 未匹配数量；
 - 状态栏计数器按通道分组显示（`CH1 RX/TX | CH2 RX/TX | 合计`），方便确认帧到底发到哪一路。
 
-`samples`：`app\panel.canvas.sample.json` + `app\signals.sample.json`（小样例，位定义仅示意）；`app\GX26.panel.json` + `app\GX26.signals.json` 是实际 GX26 面板及其完整信号库——信号库由 vSpy 工程 `Gx26.vs3` 导出（213 帧 / 1035 个信号，含状态值文字），载入后 30 个按钮全部可用。
+`samples`：`C:\Toolx\CanStudioApp\panel.canvas.sample.json` + `C:\Toolx\CanStudioApp\signals.sample.json`（小样例，位定义仅示意）；`C:\Toolx\CanStudioApp\GX26.panel.json` + `C:\Toolx\CanStudioApp\GX26.signals.json` 是实际 GX26 面板及其完整信号库——信号库由 vSpy 工程 `Gx26.vs3` 导出（213 帧 / 1035 个信号，含状态值文字），载入后 30 个按钮全部可用。
 
 > `Gx26.vs3` 里每个信号的 `Equation` 形如 `~offset,factor,start_bit,length`（本工程 factor 均为 1、offset 为 0），`StateTable` 是取值文字；信号库就是按这个规则转成 JSON 的，所以位号与 vSpy 面板完全一致。
 
@@ -254,16 +272,16 @@ dt_ms,ch,id,ext,rtr,dlc,data
 
 程序按“**设备名 = 文件名**”读取设备配置：Attach 时用检测到的设备名去找 `devices\<设备名>.json`；文件不存在就按默认值新建一份并写盘（例如本机设备叫 `USBCAN-II`，对应 `devices\USBCAN-II.json`）。
 
-仓库里只放了一份示例 [Templates/USBCAN-sample.json](Templates/USBCAN-sample.json)（发布时会拷到 `app\devices\USBCAN-sample.json`），**它不能直接使用**，原因有三：
+仓库里只放了一份示例 [Templates/USBCAN-sample.json](Templates/USBCAN-sample.json)（发布时会拷到 `C:\Toolx\CanStudioApp\devices\USBCAN-sample.json`），**它不能直接使用**，原因有三：
 
 1. **文件名必须等于你的设备名**。示例叫 `USBCAN-sample.json`，程序不会去读它，而是给你新建一个 `<你的设备名>.json`（默认 500 kbps、正常模式），所以改之前要先把它**复制一份并改名**成 `<你的设备名>.json`（例如 `USBCAN-II.json`）；
 2. **`type` / `index` 是硬件相关的**。示例里的 `type: 4`、`index: 0` 只是 USBCAN-II 的常见取值，换设备型号或插了多台时，这两个值不一样；
 3. **通道速率/模式/滤波要按你的总线来**。示例写的是 500 kbps / normal / 不滤波，如果实际总线是 250 kbps、或另一路要听总线，必须在文件里改，否则收不到正确报文。
 
-正确做法（发布后的 `app\` 目录里）：
+正确做法（发布后的 `C:\Toolx\CanStudioApp\` 目录里）：
 
 ```text
-app\devices\
+C:\Toolx\CanStudioApp\devices\
 ├─ USBCAN-sample.json   ← 示例（留作参考，程序不会读）
 └─ USBCAN-II.json       ← 复制示例改名成你的设备名，再按实际硬件改参数
 ```
@@ -300,10 +318,22 @@ CanStudio/
 ├─ Panel/                   控制面板构建
 ├─ Microsoft.VC90.CRT/MFC/  VC2008 私有程序集（运行必需）
 ├─ ControlCAN.dll           厂商 32 位库（必需）
+├─ publish.ps1              一键发布脚本（输出到 C:\Toolx\CanStudioApp）
 └─ panel.sample.json        控制面板示例配置
 ```
 
-构建产物 `bin/`、`obj/`、发布目录 `app/`、录制/导出数据均已在 [.gitignore](.gitignore) 中排除。
+仓库外的发布目录（可运行程序）：
+
+```
+C:\Toolx\CanStudioApp\         ← dotnet publish / publish.ps1 的输出，不进 git
+├─ CanStudio.exe               双击即可运行
+├─ devices\                    设备配置（每台机器自己生成，不随仓库走）
+├─ trans_config.current.json   发送配置
+├─ GX26.panel.json / GX26.signals.json 等面板与信号库（发布时从 Templates 拷入）
+└─ record.current.csv / crash.log 等运行时数据
+```
+
+构建产物 `bin/`、`obj/`、录制/导出数据均已在 [.gitignore](.gitignore) 中排除；发布目录本身在仓库外，天然不会被提交。
 
 ---
 
@@ -315,4 +345,4 @@ CanStudio/
 | 发送失败：通道未启动 | 先 Attach，并在顶部把对应通道打开且速率与总线上其他节点一致 |
 | `dotnet publish` 报文件被占用 | 先 `Get-Process CanStudio | Stop-Process -Force` 再发布 |
 | 双击 exe 报缺少 .NET | 装 .NET 8 Desktop Runtime **x86**，或改用自包含发布（第 3 节方式 B） |
-| 界面报错弹窗“操作失败” | 详情见 `app\crash.log`，附带完整异常堆栈 |
+| 界面报错弹窗“操作失败” | 详情见 `C:\Toolx\CanStudioApp\crash.log`，附带完整异常堆栈 |

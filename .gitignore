@@ -3,7 +3,7 @@ bin/
 obj/
 .vs/
 
-# 发布的运行时目录（由 dotnet publish 生成）
+# 发布的运行时目录（发布已改到仓库外的 C:\Toolx\CanStudioApp，此规则保留以防误提交）
 app/
 
 # 本地工具/编辑器
