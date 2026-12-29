@@ -363,6 +363,62 @@
         </Grid>
       </TabItem>
 
+      <!-- ================= 控制面板 ================= -->
+      <TabItem Header="控制面板">
+        <Grid Margin="14">
+          <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+              <Button x:Name="BtnLoadPanel" Content="载入面板…" Width="104" Click="BtnLoadPanel_Click"/>
+              <Button x:Name="BtnReloadPanel" Content="重新载入" Width="88" Margin="8,0,0,0"
+                      Click="BtnReloadPanel_Click" IsEnabled="False"/>
+              <Button x:Name="BtnLoadSignals" Content="载入信号库…" Width="112" Margin="8,0,0,0"
+                      Click="BtnLoadSignals_Click"/>
+              <TextBlock x:Name="TxtSignalPath" Text="未载入信号库" VerticalAlignment="Center"
+                         Margin="10,0,0,0" Foreground="#FF6B7280" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="TxtPanelPath" Text="尚未载入面板" VerticalAlignment="Center"
+                         Margin="14,0,0,0" Foreground="#FF374151" TextTrimming="CharacterEllipsis"/>
+            </WrapPanel>
+
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+              <TextBlock Text="通道" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <ComboBox x:Name="CmbPanelChannel" Width="72" SelectedIndex="0" SelectionChanged="PanelOption_Changed">
+                <ComboBoxItem Content="CH1"/>
+                <ComboBoxItem Content="CH2"/>
+              </ComboBox>
+              <TextBlock Text="发送方式" VerticalAlignment="Center" Margin="14,0,6,0"/>
+              <ComboBox x:Name="CmbHoldMode" Width="196" SelectedIndex="1" SelectionChanged="PanelOption_Changed">
+                <ComboBoxItem Content="单次（只在按键时发）"/>
+                <ComboBoxItem Content="周期发送（空闲也按周期发）"/>
+              </ComboBox>
+              <TextBlock Text="周期 ms" VerticalAlignment="Center" Margin="14,0,6,0"/>
+              <TextBox x:Name="TxtHoldInterval" Width="58" Text="200" VerticalContentAlignment="Center"
+                       TextChanged="PanelOption_Changed" ToolTip="信号库里没写 cycle_ms 时，用这个周期"/>
+              <TextBlock Text="次数" VerticalAlignment="Center" Margin="14,0,6,0"/>
+              <TextBox x:Name="TxtCycleCount" Width="50" Text="0" VerticalContentAlignment="Center"
+                       ToolTip="按一次键后该帧总共发几帧（含按下这一帧）。0 = 一直发；填 5、周期 200ms，就是按一次共发 5 帧约 1 秒，发完自动停，再按键重新开始"/>
+              <Button x:Name="BtnPanelStop" Content="停止" Width="56" Margin="10,0,0,0" Height="24" FontSize="12"
+                      Click="BtnPanelStop_Click" ToolTip="停止面板周期帧（再按任意键或点“开始”恢复）"/>
+              <Button x:Name="BtnPanelStart" Content="开始" Width="56" Margin="6,0,0,0" Height="24" FontSize="12"
+                      Click="BtnPanelStart_Click" ToolTip="恢复面板周期帧发送"/>
+              <Button x:Name="BtnPanelReset" Content="复位全 0" Width="76" Margin="6,0,0,0" Height="24" FontSize="12"
+                      Click="BtnPanelReset_Click" ToolTip="把所有面板报文清零并各发一帧（相当于把按键都松开）"/>
+              <CheckBox x:Name="ChkSeedFromRx" Content="以最新接收帧为底" VerticalAlignment="Center"
+                        Margin="16,0,0,0" IsChecked="True" Checked="PanelOption_Changed" Unchecked="PanelOption_Changed"/>
+            </WrapPanel>
+
+            <Border DockPanel.Dock="Top" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA"
+                    BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
+              <TextBlock TextWrapping="Wrap" LineHeight="21" Foreground="#FF4B5563"
+                         Text="面板 JSON 只描述“按哪个键、改哪个信号”，信号在报文里的位置由信号库 JSON 提供。发送按 GX26 协议来：默认“周期发送”，按报文周期（信号库 cycle_ms，GX26 是 200ms）持续发送当前状态帧，和真实开关模块一样一直挂在总线上。按下写 1（短按，只发一帧），按住满 1s 自动换成 2（长按，按住期间持续发送），松开回 0；短按那一帧的 1 会占满一个报文周期再回 0，避免一闪而过 ECU 没采到。“次数”是按一次键后该帧总共发几帧（含按下这一帧，0 = 一直发）：填 5、周期 200ms，就是按一次共发 5 帧约 1 秒，发完自动停，再按一次重新开始；想随时打断就点“停止”，点“开始”恢复，“复位全 0”把所有面板报文清零各发一帧。周期帧不回显不录制，只有状态变化那一帧进接收列表并录制。未在信号库里找到的信号，对应按钮会置灰。发送前请先在上方设备栏 Attach。"/>
+            </Border>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+              <StackPanel x:Name="PanelHost" Margin="2,0,2,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Grid>
+      </TabItem>
+
       <!-- ================= UDS ================= -->
       <TabItem Header="UDS 诊断">
         <Grid Margin="14">
@@ -442,53 +498,6 @@
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                      Background="#FF1E1F22" Foreground="#FFE6E6E6" BorderBrush="#FF2E3136"
                      Padding="8" VerticalContentAlignment="Top"/>
-          </DockPanel>
-        </Grid>
-      </TabItem>
-
-      <!-- ================= 控制面板 ================= -->
-      <TabItem Header="控制面板">
-        <Grid Margin="14">
-          <DockPanel>
-            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-              <Button x:Name="BtnLoadPanel" Content="载入面板…" Width="104" Click="BtnLoadPanel_Click"/>
-              <Button x:Name="BtnReloadPanel" Content="重新载入" Width="88" Margin="8,0,0,0"
-                      Click="BtnReloadPanel_Click" IsEnabled="False"/>
-              <Button x:Name="BtnLoadSignals" Content="载入信号库…" Width="112" Margin="8,0,0,0"
-                      Click="BtnLoadSignals_Click"/>
-              <TextBlock x:Name="TxtSignalPath" Text="未载入信号库" VerticalAlignment="Center"
-                         Margin="10,0,0,0" Foreground="#FF6B7280" TextTrimming="CharacterEllipsis"/>
-              <TextBlock x:Name="TxtPanelPath" Text="尚未载入面板" VerticalAlignment="Center"
-                         Margin="14,0,0,0" Foreground="#FF374151" TextTrimming="CharacterEllipsis"/>
-            </WrapPanel>
-
-            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-              <TextBlock Text="通道" VerticalAlignment="Center" Margin="0,0,6,0"/>
-              <ComboBox x:Name="CmbPanelChannel" Width="72" SelectedIndex="0" SelectionChanged="PanelOption_Changed">
-                <ComboBoxItem Content="CH1"/>
-                <ComboBoxItem Content="CH2"/>
-              </ComboBox>
-              <TextBlock Text="发送方式" VerticalAlignment="Center" Margin="14,0,6,0"/>
-              <ComboBox x:Name="CmbHoldMode" Width="196" SelectedIndex="1" SelectionChanged="PanelOption_Changed">
-                <ComboBoxItem Content="单次（只在按键时发）"/>
-                <ComboBoxItem Content="周期发送（空闲也按周期发）"/>
-              </ComboBox>
-              <TextBlock Text="周期 ms" VerticalAlignment="Center" Margin="14,0,6,0"/>
-              <TextBox x:Name="TxtHoldInterval" Width="58" Text="200" VerticalContentAlignment="Center"
-                       TextChanged="PanelOption_Changed" ToolTip="信号库里没写 cycle_ms 时，用这个周期"/>
-              <CheckBox x:Name="ChkSeedFromRx" Content="以最新接收帧为底" VerticalAlignment="Center"
-                        Margin="16,0,0,0" IsChecked="True" Checked="PanelOption_Changed" Unchecked="PanelOption_Changed"/>
-            </WrapPanel>
-
-            <Border DockPanel.Dock="Top" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA"
-                    BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
-              <TextBlock TextWrapping="Wrap" LineHeight="21" Foreground="#FF4B5563"
-                         Text="面板 JSON 只描述“按哪个键、改哪个信号”，信号在报文里的位置由信号库 JSON 提供。发送按 GX26 协议来：默认“周期发送”，按报文周期（信号库 cycle_ms，GX26 是 200ms）持续发送当前状态帧，和真实开关模块一样一直挂在总线上。按下写 1（短按，只发一帧），按住满 1s 自动换成 2（长按，按住期间持续发送），松开回 0；短按那一帧的 1 会占满一个报文周期再回 0，避免一闪而过 ECU 没采到。周期帧不回显不录制，只有状态变化那一帧进接收列表并录制。未在信号库里找到的信号，对应按钮会置灰。发送前请先在上方设备栏 Attach。"/>
-            </Border>
-
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-              <StackPanel x:Name="PanelHost" Margin="2,0,2,0"/>
-            </ScrollViewer>
           </DockPanel>
         </Grid>
       </TabItem>

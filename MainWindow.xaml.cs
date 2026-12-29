@@ -72,6 +72,12 @@ namespace CanStudio
         /// <summary>协议里的长按阈值：按住满 1s 由短按值 1 切成长按值 2。</summary>
         private const int PanelLongPressMs = 1000;
 
+        /// <summary>每个报文本轮还剩几帧要发（“次数”限制用；不在表里表示不限）。</summary>
+        private readonly Dictionary<uint, int> _panelRemain = new Dictionary<uint, int>();
+
+        /// <summary>手动点了“停止”后暂停周期帧，下次按键或点“开始”恢复。</summary>
+        private bool _panelCycleStopped;
+
         private sealed class PanelHold
         {
             public long DownTicks;
@@ -190,6 +196,10 @@ namespace CanStudio
 
         private long _rxCount;
         private long _txCount;
+
+        /// <summary>按通道分组统计（键为 0 基通道号）。</summary>
+        private readonly Dictionary<uint, long> _rxByChannel = new Dictionary<uint, long>();
+        private readonly Dictionary<uint, long> _txByChannel = new Dictionary<uint, long>();
 
         public MainWindow()
         {
@@ -559,6 +569,7 @@ namespace CanStudio
                 if (frame.Dir == "RX")
                 {
                     _rxCount++;
+                    CountChannel(_rxByChannel, frame.Channel);
                     newIds.Add(frame.IdText);
                     if (frame.Data != null && frame.Data.Length > 0) newData.Add(frame.DataText);
 
@@ -624,7 +635,40 @@ namespace CanStudio
             }
 
             TxtRows.Text = (_paused ? _frozen.Count : _visible.Count) + " / " + _frames.Count + " 条";
-            TxtCounters.Text = string.Format("RX {0} / TX {1}", _rxCount, _txCount);
+            UpdateCounters();
+        }
+
+        private static void CountChannel(Dictionary<uint, long> counters, uint channel)
+        {
+            long value;
+            counters.TryGetValue(channel, out value);
+            counters[channel] = value + 1;
+        }
+
+        /// <summary>状态栏计数器：按通道分组显示 RX/TX，后面再给合计。</summary>
+        private void UpdateCounters()
+        {
+            int channels = _profile != null && _profile.Channels.Count > 0 ? _profile.Channels.Count : 2;
+            if (channels < 2) channels = 2;
+
+            var builder = new StringBuilder();
+            for (int i = 0; i < channels; i++)
+            {
+                long rx;
+                long tx;
+                _rxByChannel.TryGetValue((uint)i, out rx);
+                _txByChannel.TryGetValue((uint)i, out tx);
+
+                if (builder.Length > 0) builder.Append("   |   ");
+                builder.Append("CH").Append(i + 1)
+                       .Append("  RX ").Append(rx.ToString("N0"))
+                       .Append("  TX ").Append(tx.ToString("N0"));
+            }
+
+            builder.Append("   |   合计 RX ").Append(_rxCount.ToString("N0"))
+                   .Append("  TX ").Append(_txCount.ToString("N0"));
+
+            TxtCounters.Text = builder.ToString();
         }
 
         /// <summary>把本批新值写入历史（去重、按先后淘汰）。</summary>
@@ -1116,6 +1160,7 @@ namespace CanStudio
             }
 
             _txCount++;
+            CountChannel(_txByChannel, frame.Channel);
 
             // 录制只收手动发送（蓝色标）的帧
             var recorder = _sendRecorder;
@@ -2086,10 +2131,38 @@ namespace CanStudio
             LoadPanelFile(dialog.FileName);
         }
 
+        /// <summary>重新载入：把磁盘上的信号库和面板 JSON 重新读一遍，改完文件不用重开程序。</summary>
         private void BtnReloadPanel_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrEmpty(_panelPath)) return;
+            if (string.IsNullOrEmpty(_panelPath))
+            {
+                Status("还没有载入面板：请先点“载入面板…”");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(_signalPath))
+            {
+                SignalDatabase db;
+                string error;
+                if (SignalDatabaseLoader.TryLoad(_signalPath, out db, out error))
+                {
+                    _signalDb = db;
+                    TxtSignalPath.Text = db.Name + " · " + db.Messages.Count + " 帧 / " + db.SignalCount + " 信号";
+                }
+                else
+                {
+                    Status("信号库重新载入失败：" + FirstLine(error));
+                }
+            }
+
+            _panelShadow.Clear();
+            _panelHolds.Clear();
+            _panelRemain.Clear();
+            _panelNextDue.Clear();
+            _panelCycleStopped = false;
+
             LoadPanelFile(_panelPath);
+            Status("已重新载入（信号库 + 面板）：" + TxtPanelPath.Text);
         }
 
         private void BtnLoadSignals_Click(object sender, RoutedEventArgs e)
@@ -2251,7 +2324,7 @@ namespace CanStudio
 
             if (elapsed >= interval)
             {
-                PanelSend(item, false);
+                PanelSend(item, false, false);
             }
             else
             {
@@ -2271,6 +2344,40 @@ namespace CanStudio
                 if (int.TryParse(TxtHoldInterval.Text, out value) && value >= 20 && value <= 5000) return value;
                 return 200;
             }
+        }
+
+        /// <summary>周期帧次数：0 或空表示一直发。</summary>
+        private int CycleCountLimit
+        {
+            get
+            {
+                int value;
+                if (int.TryParse(TxtCycleCount.Text, out value) && value > 0) return value;
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// 按键触发新一轮周期发送：“次数”就是本轮该帧总共发几帧（含按下这一帧）。
+        /// 次数 0 表示一直发；本轮已经发满（剩余 0）后要等下一次按键才会重新开始。
+        /// </summary>
+        private void ArmPanelCycle(MessageDef message, bool sentOne)
+        {
+            if (message == null) return;
+
+            _panelCycleStopped = false;
+
+            int limit = CycleCountLimit;
+            if (limit <= 0)
+            {
+                _panelRemain.Remove(message.Id);
+                return;
+            }
+
+            int remain;
+            if (_panelRemain.TryGetValue(message.Id, out remain) && remain > 0) return;
+
+            _panelRemain[message.Id] = Math.Max(0, limit - (sentOne ? 1 : 0));
         }
 
         /// <summary>该报文的发送周期：信号库 cycle_ms，缺省用界面上的“周期 ms”。</summary>
@@ -2311,10 +2418,11 @@ namespace CanStudio
             _panelCycleTimer.Start();
         }
 
-        /// <summary>周期帧：按住期间一定要持续发；空闲时是否常发由“发送方式”决定。</summary>
+        /// <summary>周期帧：按住期间一定要持续发；空闲时是否常发由“发送方式”决定，次数用完即停。</summary>
         private void PanelCycleTick(object sender, EventArgs e)
         {
             if (_panelMessages.Count == 0) return;
+            if (_panelCycleStopped) return;
 
             var device = _device;
             if (device == null || !device.IsOpen) return;
@@ -2328,7 +2436,12 @@ namespace CanStudio
 
             foreach (var message in _panelMessages)
             {
-                if (!idlePeriodic && !IsHeldMessage(message)) continue;
+                int remain;
+                bool limited = _panelRemain.TryGetValue(message.Id, out remain);
+                if (limited && remain <= 0) continue;
+
+                // 次数本轮还没发完，就按周期接着发；否则只有“周期发送”或按住时才发
+                if (!limited && !idlePeriodic && !IsHeldMessage(message)) continue;
 
                 long due;
                 if (_panelNextDue.TryGetValue(message.Id, out due) && now < due) continue;
@@ -2339,8 +2452,64 @@ namespace CanStudio
                 var frame = BuildPanelFrame(message, payload, message.Id > 0x7FF);
 
                 // 周期帧不回显、不录制，避免刷屏；按键状态变化时那一帧才回显和录制
-                TransmitFrame(frame, false, FrameSource.Manual, false);
+                if (!TransmitFrame(frame, false, FrameSource.Manual, false)) continue;
+
+                // 发满“次数”就停在这一轮：保留计数 0，等下次按键重新开始
+                if (limited) _panelRemain[message.Id] = Math.Max(0, remain - 1);
             }
+        }
+
+        /// <summary>手动停止周期帧（下次按键会自动恢复）。</summary>
+        private void BtnPanelStop_Click(object sender, RoutedEventArgs e)
+        {
+            _panelCycleStopped = true;
+            _panelNextDue.Clear();
+            _panelRemain.Clear();
+            Status("已停止面板周期发送：再按任意按钮，或点“开始”即可恢复");
+        }
+
+        /// <summary>恢复周期帧（不改变当前信号值）。</summary>
+        private void BtnPanelStart_Click(object sender, RoutedEventArgs e)
+        {
+            _panelCycleStopped = false;
+            _panelNextDue.Clear();
+            _panelRemain.Clear();
+            Status("已恢复面板周期发送（" + _panelMessages.Count + " 帧）");
+        }
+
+        /// <summary>复位：把面板用到的报文全部清零并各发一帧。</summary>
+        private void BtnPanelReset_Click(object sender, RoutedEventArgs e)
+        {
+            if (_panelMessages.Count == 0)
+            {
+                Status("还没有载入面板");
+                return;
+            }
+
+            var device = _device;
+            if (device == null || !device.IsOpen)
+            {
+                Status("请先在上方设备栏点击 Attach 连接设备");
+                return;
+            }
+
+            _panelHolds.Clear();
+
+            int sent = 0;
+            foreach (var message in _panelMessages)
+            {
+                var payload = GetPanelShadow(message);
+                Array.Clear(payload, 0, payload.Length);
+
+                var frame = BuildPanelFrame(message, payload, message.Id > 0x7FF);
+                if (TransmitFrame(frame, true, FrameSource.Manual))
+                {
+                    sent++;
+                    ArmPanelCycle(message, true);
+                }
+            }
+
+            Status("已复位：面板报文全部清零，发送 " + sent + " 帧");
         }
 
         /// <summary>按住满 1s：把值从 1 换成信号表里的“长按”值（通常 2）并立即发一帧。</summary>
@@ -2442,27 +2611,27 @@ namespace CanStudio
         }
 
         /// <summary>按下 / 松开（或翻转）时写入信号并立即发送一帧。</summary>
-        private void PanelSend(PanelItem item, bool on)
+        private void PanelSend(PanelItem item, bool on, bool armCycle = true)
         {
             if (item == null) return;
-            PanelSend(item, on ? item.OnValue : item.OffValue, true);
+            PanelSend(item, on ? item.OnValue : item.OffValue, true, armCycle);
         }
 
         /// <summary>写入指定物理值并发送一帧。</summary>
         private void PanelSend(PanelItem item, double physical)
         {
             if (item == null) return;
-            PanelSend(item, physical, true);
+            PanelSend(item, physical, true, true);
         }
 
         /// <summary>只把值写进影子数据，不发帧（等周期帧带出去）。</summary>
         private void PanelWrite(PanelItem item, bool on)
         {
             if (item == null) return;
-            PanelSend(item, on ? item.OnValue : item.OffValue, false);
+            PanelSend(item, on ? item.OnValue : item.OffValue, false, false);
         }
 
-        private void PanelSend(PanelItem item, double physical, bool transmit)
+        private void PanelSend(PanelItem item, double physical, bool transmit, bool armCycle)
         {
             if (item == null) return;
 
@@ -2510,8 +2679,9 @@ namespace CanStudio
 
             if (TransmitFrame(frame, true, FrameSource.Manual))
             {
-                // 状态变化这一帧已经发出，下一周期从此刻重新计时
+                // 状态变化这一帧已经发出，下一周期从此刻重新计时，并按“次数”重新计数
                 _panelNextDue[message.Id] = Environment.TickCount64 + PanelInterval(message);
+                if (armCycle) ArmPanelCycle(message, true);
 
                 Status("面板发送 " + item.Label + " · " + signal.Name + "=" + raw +
                        "（" + physical.ToString("0.###") + "）· " + message.IdText + " " + SignalCodec.ToHexText(payload));
