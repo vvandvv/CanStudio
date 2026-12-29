@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,7 +33,9 @@ namespace CanStudio.Panel
         /// <param name="config">面板配置。</param>
         /// <param name="onPress">按下（hold）或点击（toggle / 旧格式）。</param>
         /// <param name="onRelease">松开（hold）。</param>
-        public static int Build(StackPanel host, PanelConfig config, Action<PanelItem> onPress, Action<PanelItem> onRelease)
+        /// <param name="map">可选：记录每个按钮对应的控件，供外部刷新“当前值”显示。</param>
+        public static int Build(StackPanel host, PanelConfig config, Action<PanelItem> onPress, Action<PanelItem> onRelease,
+            Dictionary<PanelItem, Button> map = null)
         {
             host.Children.Clear();
 
@@ -43,8 +46,8 @@ namespace CanStudio.Panel
             }
 
             int total = config.IsCanvas
-                ? BuildCanvas(host, config, onPress, onRelease)
-                : BuildGroups(host, config, onPress);
+                ? BuildCanvas(host, config, onPress, onRelease, map)
+                : BuildGroups(host, config, onPress, map);
 
             if (total == 0)
             {
@@ -52,6 +55,24 @@ namespace CanStudio.Panel
             }
 
             return total;
+        }
+
+        /// <summary>刷新按钮的当前值显示：值不等于 off_value 时高亮并在文字后带上数值。</summary>
+        public static void ShowValue(Button button, PanelItem item, double value)
+        {
+            if (button == null || item == null) return;
+
+            bool active = Math.Abs(value - item.OffValue) > 1e-9;
+
+            if (item.TargetSignal != null)
+            {
+                var text = active ? item.Label + " (" + value.ToString("0.###") + ")" : item.Label;
+                if (!string.Equals(button.Content as string, text, StringComparison.Ordinal)) button.Content = text;
+            }
+
+            button.Background = active ? ToggleOnBackground : HoldBackground;
+            button.BorderBrush = active ? ToggleOnBorder : HoldBorder;
+            button.Foreground = active ? ToggleOnForeground : HoldForeground;
         }
 
         public static void ShowMessage(StackPanel host, string message)
@@ -62,7 +83,8 @@ namespace CanStudio.Panel
 
         // ---------------- 画布模式（vSpy 风格） ----------------
 
-        private static int BuildCanvas(StackPanel host, PanelConfig config, Action<PanelItem> onPress, Action<PanelItem> onRelease)
+        private static int BuildCanvas(StackPanel host, PanelConfig config, Action<PanelItem> onPress,
+            Action<PanelItem> onRelease, Dictionary<PanelItem, Button> map)
         {
             double maxX = 0;
             double maxY = 0;
@@ -92,6 +114,7 @@ namespace CanStudio.Panel
                 if (item == null) continue;
 
                 var button = BuildCanvasButton(item, onPress, onRelease);
+                if (map != null) map[item] = button;
                 Canvas.SetLeft(button, item.X);
                 Canvas.SetTop(button, item.Y);
                 canvas.Children.Add(button);
@@ -260,7 +283,8 @@ namespace CanStudio.Panel
 
         // ---------------- 分组模式（旧配置） ----------------
 
-        private static int BuildGroups(StackPanel host, PanelConfig config, Action<PanelItem> onPress)
+        private static int BuildGroups(StackPanel host, PanelConfig config, Action<PanelItem> onPress,
+            Dictionary<PanelItem, Button> map)
         {
             if (!string.IsNullOrWhiteSpace(config.Name))
             {
@@ -303,6 +327,7 @@ namespace CanStudio.Panel
 
                     var captured = item;
                     button.Click += delegate { onPress(captured); };
+                    if (map != null) map[captured] = button;
                     grid.Children.Add(button);
                     total++;
                 }

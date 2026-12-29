@@ -25,6 +25,8 @@ namespace CanStudio.Can
         private static readonly Brush ExpectBrush = Frozen(Color.FromRgb(0xDC, 0x26, 0x26));
 
         private FrameSource _source;
+        private int _repeat = 1;
+        private double _cycleMs;
 
         public DateTime Time { get; set; }
         public uint Channel { get; set; }
@@ -127,6 +129,72 @@ namespace CanStudio.Can
                 if (Data == null || Data.Length == 0) return string.Empty;
                 return string.Join(" ", Data.Select(b => b.ToString("X2")));
             }
+        }
+
+        /// <summary>合并显示时同一 ID 累计出现的次数（1 表示没有合并）。</summary>
+        public int Repeat
+        {
+            get { return _repeat; }
+            set
+            {
+                if (_repeat == value) return;
+                _repeat = value;
+                Raise("RepeatText");
+            }
+        }
+
+        /// <summary>与上一次同 ID 报文的间隔（毫秒），用来看周期抖动。</summary>
+        public double CycleMs
+        {
+            get { return _cycleMs; }
+            set
+            {
+                _cycleMs = value;
+                Raise("CycleText");
+            }
+        }
+
+        public string RepeatText
+        {
+            get { return _repeat > 1 ? _repeat.ToString() : string.Empty; }
+        }
+
+        public string CycleText
+        {
+            get { return _cycleMs > 0 ? _cycleMs.ToString("0") : string.Empty; }
+        }
+
+        /// <summary>把同 ID 的新帧合并进来：更新时间/数据，累计次数并记下周期。</summary>
+        public void MergeFrom(CanFrame frame)
+        {
+            if (frame == null) return;
+
+            CycleMs = Math.Max(0, (frame.Time - Time).TotalMilliseconds);
+            Time = frame.Time;
+            Data = frame.Data;
+            Dlc = frame.Dlc;
+            Source = frame.Source;
+            Repeat = Repeat + 1;
+
+            Raise("TimeText");
+            Raise("DataText");
+        }
+
+        /// <summary>复制一份用于合并显示，避免改动 _frames 里的原始记录。</summary>
+        public CanFrame CloneForTrace()
+        {
+            return new CanFrame
+            {
+                Time = Time,
+                Channel = Channel,
+                Dir = Dir,
+                Extended = Extended,
+                Remote = Remote,
+                Id = Id,
+                Data = Data,
+                Dlc = Dlc,
+                Source = Source
+            };
         }
 
         public string ToCsv()

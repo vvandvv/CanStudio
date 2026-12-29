@@ -69,6 +69,9 @@ namespace CanStudio
         /// <summary>正在按住的按钮：按下时刻 + 是否已经切到“长按”值。</summary>
         private readonly Dictionary<PanelItem, PanelHold> _panelHolds = new Dictionary<PanelItem, PanelHold>();
 
+        /// <summary>按钮控件索引，用来把“当前值”显示回按钮上。</summary>
+        private readonly Dictionary<PanelItem, Button> _panelButtons = new Dictionary<PanelItem, Button>();
+
         /// <summary>协议里的长按阈值：按住满 1s 由短按值 1 切成长按值 2。</summary>
         private const int PanelLongPressMs = 1000;
 
@@ -105,8 +108,30 @@ namespace CanStudio
         private IdFilter _watchFilter;
         private bool _rxFilterEnabled;
         private int _rxChannelFilter = -1;
+        private string _rxDirFilter;
         private bool _paused;
         private int _maxRows = 500;
+
+        // ---- 接收列表显示模式（Tracer：全部 / 合并同 ID / 只显示变化） ----
+        private const int TraceModeAll = 0;
+        private const int TraceModeMerge = 1;
+        private const int TraceModeChanged = 2;
+
+        /// <summary>合并显示：每个 方向+通道+ID 对应一行。</summary>
+        private readonly Dictionary<string, CanFrame> _traceRows = new Dictionary<string, CanFrame>();
+
+        /// <summary>只显示变化：每个 方向+通道+ID 上一次的数据。</summary>
+        private readonly Dictionary<string, string> _traceLastData = new Dictionary<string, string>();
+
+        // ---- 总线负载 / 帧速率（1 秒滑动窗口） ----
+        private sealed class BusStat
+        {
+            public readonly Queue<long> Ticks = new Queue<long>();
+            public readonly Queue<int> Bits = new Queue<int>();
+            public double PeakLoad;
+        }
+
+        private readonly Dictionary<uint, BusStat> _busStats = new Dictionary<uint, BusStat>();
 
         private readonly List<SendGroupPanel> _sendGroups = new List<SendGroupPanel>();
         private readonly List<ExpectRow> _expectRows = new List<ExpectRow>();
@@ -164,6 +189,28 @@ namespace CanStudio
             public Grid Root;
             public DateTime LastCardRun = DateTime.MinValue;
             public uint LastCardId;
+        }
+
+        /// <summary>面板状态文件（panel_state.json）：每个报文一份 8 字节当前数据。</summary>
+        private sealed class PanelStateFile
+        {
+            public string SavedAt { get; set; }
+            public string Panel { get; set; }
+            public List<PanelStateFrame> Frames { get; set; } = new List<PanelStateFrame>();
+        }
+
+        private sealed class PanelStateFrame
+        {
+            public string Id { get; set; }
+            public string Data { get; set; }
+        }
+
+        private static readonly JsonSerializerOptions JsonIndented = new JsonSerializerOptions { WriteIndented = true };
+
+        /// <summary>面板状态文件路径（与 exe 同目录）。</summary>
+        private static string PanelStatePath
+        {
+            get { return Path.Combine(AppContext.BaseDirectory, "panel_state.json"); }
         }
 
         /// <summary>responseTo 下拉项。</summary>
@@ -570,6 +617,7 @@ namespace CanStudio
                 {
                     _rxCount++;
                     CountChannel(_rxByChannel, frame.Channel);
+                    RecordBus(frame);
                     newIds.Add(frame.IdText);
                     if (frame.Data != null && frame.Data.Length > 0) newData.Add(frame.DataText);
 
@@ -588,7 +636,7 @@ namespace CanStudio
                 if (displayed >= displayBudget) continue;
 
                 _frames.Add(frame);
-                if (PassesFilter(frame)) _visible.Add(frame);
+                if (PassesFilter(frame)) AppendVisible(frame);
                 displayed++;
             }
 
@@ -636,6 +684,7 @@ namespace CanStudio
 
             TxtRows.Text = (_paused ? _frozen.Count : _visible.Count) + " / " + _frames.Count + " 条";
             UpdateCounters();
+            UpdateBusLoad();
         }
 
         private static void CountChannel(Dictionary<uint, long> counters, uint channel)
@@ -665,10 +714,165 @@ namespace CanStudio
                        .Append("  TX ").Append(tx.ToString("N0"));
             }
 
-            builder.Append("   |   合计 RX ").Append(_rxCount.ToString("N0"))
-                   .Append("  TX ").Append(_txCount.ToString("N0"));
-
             TxtCounters.Text = builder.ToString();
+        }
+
+        /// <summary>把一帧的位数记进该通道的 1 秒滑窗，用于算帧速率和总线负载。</summary>
+        private void RecordBus(CanFrame frame)
+        {
+            if (frame == null) return;
+
+            BusStat stat;
+            if (!_busStats.TryGetValue(frame.Channel, out stat))
+            {
+                stat = new BusStat();
+                _busStats[frame.Channel] = stat;
+            }
+
+            stat.Ticks.Enqueue(Environment.TickCount64);
+            stat.Bits.Enqueue(FrameBits(frame));
+        }
+
+        /// <summary>一帧在总线上占的位数（标准帧 47 位、扩展帧 67 位开销，未计位填充）。</summary>
+        private static int FrameBits(CanFrame frame)
+        {
+            int overhead = frame.Extended ? 67 : 47;
+            return frame.Remote ? overhead : overhead + 8 * Math.Min(frame.Dlc, 8);
+        }
+
+        /// <summary>该通道的波特率（kbps），从设备配置里读。</summary>
+        private int ChannelBitrateKbps(uint channel)
+        {
+            var profile = _profile;
+            if (profile == null || profile.Channels == null) return 500;
+
+            int index = (int)channel;
+            if (index < 0 || index >= profile.Channels.Count) return 500;
+
+            var text = profile.Channels[index].Bitrate ?? string.Empty;
+            var digits = new string(text.TakeWhile(char.IsDigit).ToArray());
+            int value;
+            if (int.TryParse(digits, out value) && value > 0) return value;
+            return 500;
+        }
+
+        /// <summary>状态栏总线信息：每通道帧速率、当前负载和峰值负载。</summary>
+        private void UpdateBusLoad()
+        {
+            int channels = _profile != null && _profile.Channels.Count > 0 ? _profile.Channels.Count : 2;
+            if (channels < 2) channels = 2;
+
+            long now = Environment.TickCount64;
+            var builder = new StringBuilder();
+            double maxLoad = 0;
+
+            for (int i = 0; i < channels; i++)
+            {
+                BusStat stat;
+                if (!_busStats.TryGetValue((uint)i, out stat))
+                {
+                    stat = new BusStat();
+                    _busStats[(uint)i] = stat;
+                }
+
+                while (stat.Ticks.Count > 0 && now - stat.Ticks.Peek() > 1000)
+                {
+                    stat.Ticks.Dequeue();
+                    stat.Bits.Dequeue();
+                }
+
+                long bits = 0;
+                foreach (var value in stat.Bits) bits += value;
+
+                int kbps = ChannelBitrateKbps((uint)i);
+                double load = kbps > 0 ? bits / (kbps * 1000.0) * 100.0 : 0;
+                if (load > stat.PeakLoad) stat.PeakLoad = load;
+                if (load > maxLoad) maxLoad = load;
+
+                if (builder.Length > 0) builder.Append("   |   ");
+                builder.Append("CH").Append(i + 1)
+                       .Append("  ").Append(stat.Ticks.Count).Append("帧/秒")
+                       .Append("  ").Append(load.ToString("0.0")).Append("%")
+                       .Append("(峰").Append(stat.PeakLoad.ToString("0.0")).Append("%)");
+            }
+
+            if (TxtBusLoad != null)
+            {
+                TxtBusLoad.Text = builder.ToString();
+                TxtBusLoad.Foreground = maxLoad >= 70 ? BusLoadDangerBrush
+                    : maxLoad >= 40 ? BusLoadWarnBrush : BusLoadNormalBrush;
+            }
+        }
+
+        private static readonly Brush BusLoadNormalBrush = FrozenBrush(Color.FromRgb(0x37, 0x41, 0x51));
+        private static readonly Brush BusLoadWarnBrush = FrozenBrush(Color.FromRgb(0xB4, 0x53, 0x09));
+        private static readonly Brush BusLoadDangerBrush = FrozenBrush(Color.FromRgb(0xB9, 0x1C, 0x1C));
+
+        private static Brush FrozenBrush(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
+        /// <summary>一条帧是否通过当前的通道 / 方向 / ID 过滤。</summary>
+        private bool PassesFilter(CanFrame frame)
+        {
+            if (frame == null) return false;
+
+            if (_rxChannelFilter >= 0 && frame.Channel != (uint)_rxChannelFilter) return false;
+            if (!string.IsNullOrEmpty(_rxDirFilter) && frame.Dir != _rxDirFilter) return false;
+            if (!_rxFilterEnabled) return true;
+
+            var filter = _rxIdFilter;
+            return filter == null || filter.IsMatch(frame);
+        }
+
+        private int TraceMode
+        {
+            get
+            {
+                if (CmbTraceMode == null || CmbTraceMode.SelectedIndex < 0) return TraceModeAll;
+                return CmbTraceMode.SelectedIndex;
+            }
+        }
+
+        /// <summary>合并 / 变化判断用的键：方向 + 通道 + 帧格式 + ID。</summary>
+        private static string TraceKey(CanFrame frame)
+        {
+            return frame.Dir + "|" + frame.Channel + "|" + frame.Extended + "|" + frame.Id;
+        }
+
+        /// <summary>按当前显示模式把一条帧放进列表：全部帧 / 合并同 ID / 只显示变化。</summary>
+        private void AppendVisible(CanFrame frame)
+        {
+            int mode = TraceMode;
+            string key = TraceKey(frame);
+
+            if (mode == TraceModeMerge)
+            {
+                CanFrame row;
+                if (_traceRows.TryGetValue(key, out row) && row != null && _visible.Contains(row))
+                {
+                    row.MergeFrom(frame);
+                    return;
+                }
+
+                var copy = frame.CloneForTrace();
+                _traceRows[key] = copy;
+                _visible.Add(copy);
+                return;
+            }
+
+            if (mode == TraceModeChanged)
+            {
+                var data = frame.DataText;
+                string previous;
+                if (_traceLastData.TryGetValue(key, out previous) && previous == data) return;
+                _traceLastData[key] = data;
+            }
+
+            _visible.Add(frame);
         }
 
         /// <summary>把本批新值写入历史（去重、按先后淘汰）。</summary>
@@ -686,25 +890,16 @@ namespace CanStudio
             }
         }
 
-        /// <summary>一条帧是否通过当前的通道 / ID 过滤。</summary>
-        private bool PassesFilter(CanFrame frame)
-        {
-            if (frame == null) return false;
-
-            if (_rxChannelFilter >= 0 && frame.Channel != (uint)_rxChannelFilter) return false;
-            if (!_rxFilterEnabled) return true;
-
-            var filter = _rxIdFilter;
-            return filter == null || filter.IsMatch(frame);
-        }
-
-        /// <summary>过滤条件变化后重建显示列表（不再用 CollectionView.Refresh）。</summary>
+        /// <summary>过滤/显示模式变化后重建显示列表（不再用 CollectionView.Refresh）。</summary>
         private void RebuildVisible()
         {
             _visible.Clear();
+            _traceRows.Clear();
+            _traceLastData.Clear();
+
             foreach (var frame in _frames)
             {
-                if (PassesFilter(frame)) _visible.Add(frame);
+                if (PassesFilter(frame)) AppendVisible(frame);
             }
 
             while (_visible.Count > _maxRows) _visible.RemoveAt(0);
@@ -1161,6 +1356,7 @@ namespace CanStudio
 
             _txCount++;
             CountChannel(_txByChannel, frame.Channel);
+            RecordBus(frame);
 
             // 录制只收手动发送（蓝色标）的帧
             var recorder = _sendRecorder;
@@ -1340,6 +1536,20 @@ namespace CanStudio
         private void CmbRxChannel_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             _rxChannelFilter = CmbRxChannel.SelectedIndex <= 0 ? -1 : CmbRxChannel.SelectedIndex - 1;
+            RebuildVisible();
+        }
+
+        /// <summary>方向过滤：全部 / 只看 RX / 只看 TX。</summary>
+        private void CmbRxDir_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            int index = CmbRxDir.SelectedIndex;
+            _rxDirFilter = index == 1 ? "RX" : index == 2 ? "TX" : null;
+            RebuildVisible();
+        }
+
+        /// <summary>显示模式：全部帧 / 合并同 ID / 只显示变化。</summary>
+        private void CmbTraceMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
             RebuildVisible();
         }
 
@@ -1600,6 +1810,9 @@ namespace CanStudio
             _frames.Clear();
             _visible.Clear();
             _frozen.Clear();
+            _traceRows.Clear();
+            _traceLastData.Clear();
+            foreach (var stat in _busStats.Values) stat.PeakLoad = 0;
             _paused = false;
             BtnPause.Content = "暂停";
             RxGrid.ItemsSource = _visible;
@@ -2229,7 +2442,8 @@ namespace CanStudio
             int unresolved;
             ResolvePanelSignals(config, out resolved, out unresolved);
 
-            int count = PanelBuilder.Build(PanelHost, config, OnPanelPress, OnPanelRelease);
+            _panelButtons.Clear();
+            int count = PanelBuilder.Build(PanelHost, config, OnPanelPress, OnPanelRelease, _panelButtons);
             CollectPanelMessages(config);
 
             _panelConfig = config;
@@ -2237,6 +2451,7 @@ namespace CanStudio
             BtnReloadPanel.IsEnabled = true;
             TxtPanelPath.Text = Path.GetFileName(path) + " · " + count + " 个按钮";
             TxtPanelPath.ToolTip = path;
+            RefreshAllPanelVisuals();
 
             if (!config.IsCanvas)
             {
@@ -2510,6 +2725,130 @@ namespace CanStudio
             }
 
             Status("已复位：面板报文全部清零，发送 " + sent + " 帧");
+            RefreshAllPanelVisuals();
+        }
+
+        /// <summary>把当前所有面板报文的状态存成 panel_state.json。</summary>
+        private void BtnPanelSaveState_Click(object sender, RoutedEventArgs e)
+        {
+            if (_panelMessages.Count == 0)
+            {
+                Status("还没有载入面板");
+                return;
+            }
+
+            var state = new PanelStateFile();
+            state.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            state.Panel = string.IsNullOrEmpty(_panelPath) ? string.Empty : Path.GetFileName(_panelPath);
+
+            foreach (var message in _panelMessages)
+            {
+                var payload = GetPanelShadow(message);
+                state.Frames.Add(new PanelStateFrame
+                {
+                    Id = message.IdText,
+                    Data = SignalCodec.ToHexText(payload)
+                });
+            }
+
+            try
+            {
+                File.WriteAllText(PanelStatePath, JsonSerializer.Serialize(state, JsonIndented), Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                Status("保存面板状态失败：" + ex.Message);
+                return;
+            }
+
+            Status("已保存面板状态：" + state.Frames.Count + " 帧 → panel_state.json");
+        }
+
+        /// <summary>读取 panel_state.json，把状态写回影子数据并各发一帧。</summary>
+        private void BtnPanelLoadState_Click(object sender, RoutedEventArgs e)
+        {
+            if (_panelMessages.Count == 0)
+            {
+                Status("还没有载入面板");
+                return;
+            }
+
+            if (!File.Exists(PanelStatePath))
+            {
+                Status("没有找到 panel_state.json：先点“保存状态”存一份");
+                return;
+            }
+
+            PanelStateFile state;
+            try
+            {
+                state = JsonSerializer.Deserialize<PanelStateFile>(File.ReadAllText(PanelStatePath));
+            }
+            catch (Exception ex)
+            {
+                Status("面板状态读取失败：" + ex.Message);
+                return;
+            }
+
+            if (state == null || state.Frames == null || state.Frames.Count == 0)
+            {
+                Status("panel_state.json 里没有帧数据");
+                return;
+            }
+
+            var device = _device;
+            bool canSend = device != null && device.IsOpen;
+
+            _panelHolds.Clear();
+
+            int applied = 0;
+            foreach (var saved in state.Frames)
+            {
+                uint id;
+                if (!SignalDatabaseLoader.TryParseHex(saved.Id, out id)) continue;
+
+                MessageDef message = null;
+                foreach (var candidate in _panelMessages)
+                {
+                    if (candidate.Id == id) { message = candidate; break; }
+                }
+                if (message == null) continue;
+
+                byte[] payload;
+                if (!TryParseHexBytes(saved.Data, out payload)) continue;
+
+                var shadow = GetPanelShadow(message);
+                Array.Clear(shadow, 0, shadow.Length);
+                Array.Copy(payload, shadow, Math.Min(payload.Length, shadow.Length));
+
+                if (canSend)
+                {
+                    TransmitFrame(BuildPanelFrame(message, shadow, message.Id > 0x7FF), true, FrameSource.Manual);
+                }
+                applied++;
+            }
+
+            RefreshAllPanelVisuals();
+            Status("已载入面板状态：" + applied + " 帧"
+                   + (canSend ? "，已各发一帧" : "（未 Attach，只更新了界面状态）"));
+        }
+
+        private static bool TryParseHexBytes(string text, out byte[] bytes)
+        {
+            bytes = new byte[0];
+            if (string.IsNullOrWhiteSpace(text)) return false;
+
+            var parts = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var list = new List<byte>(parts.Length);
+            foreach (var part in parts)
+            {
+                byte value;
+                if (!byte.TryParse(part, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value)) return false;
+                list.Add(value);
+            }
+
+            bytes = list.ToArray();
+            return true;
         }
 
         /// <summary>按住满 1s：把值从 1 换成信号表里的“长按”值（通常 2）并立即发一帧。</summary>
@@ -2610,6 +2949,34 @@ namespace CanStudio
             return payload;
         }
 
+        /// <summary>按影子数据把某个按钮的“当前值”刷新到界面上。</summary>
+        private void RefreshPanelVisual(PanelItem item)
+        {
+            if (item == null || item.TargetSignal == null || item.TargetMessage == null) return;
+
+            Button button;
+            if (!_panelButtons.TryGetValue(item, out button)) return;
+
+            byte[] payload;
+            if (!_panelShadow.TryGetValue(item.TargetMessage.Id, out payload) || payload == null)
+            {
+                PanelBuilder.ShowValue(button, item, item.OffValue);
+                return;
+            }
+
+            long raw = SignalCodec.Decode(payload, item.TargetSignal);
+            PanelBuilder.ShowValue(button, item, SignalCodec.RawToPhysical(item.TargetSignal, raw));
+        }
+
+        /// <summary>刷新所有按钮的当前值显示（复位、载入状态、重新载入面板后用）。</summary>
+        private void RefreshAllPanelVisuals()
+        {
+            var config = _panelConfig;
+            if (config == null || !config.IsCanvas) return;
+
+            foreach (var item in config.Buttons) RefreshPanelVisual(item);
+        }
+
         /// <summary>按下 / 松开（或翻转）时写入信号并立即发送一帧。</summary>
         private void PanelSend(PanelItem item, bool on, bool armCycle = true)
         {
@@ -2672,6 +3039,9 @@ namespace CanStudio
 
             var payload = GetPanelShadow(message);
             SignalCodec.Encode(payload, signal, raw);
+
+            // 把当前值显示回按钮上（高亮 + 数值）
+            RefreshPanelVisual(item);
 
             if (!transmit) return;
 

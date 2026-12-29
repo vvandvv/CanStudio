@@ -13,12 +13,16 @@
 
     <StatusBar DockPanel.Dock="Bottom" Background="#FFEDF0F4" Height="26">
       <StatusBarItem>
-        <TextBlock x:Name="TxtStatus" Text="正在扫描设备…" Width="900"
+        <TextBlock x:Name="TxtStatus" Text="正在扫描设备…" Width="520"
                    TextTrimming="CharacterEllipsis" Foreground="#FF374151"/>
       </StatusBarItem>
       <Separator/>
       <StatusBarItem>
         <TextBlock x:Name="TxtCounters" Text="RX 0 / TX 0" Foreground="#FF374151"/>
+      </StatusBarItem>
+      <Separator/>
+      <StatusBarItem>
+        <TextBlock x:Name="TxtBusLoad" Text="CH1 0 帧/秒  负载 0.0%" Foreground="#FF374151"/>
       </StatusBarItem>
     </StatusBar>
 
@@ -241,6 +245,22 @@
               </Grid>
 
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBlock Text="方向" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ComboBox x:Name="CmbRxDir" Width="70" SelectedIndex="0" Margin="0,0,10,0"
+                          SelectionChanged="CmbRxDir_SelectionChanged"
+                          ToolTip="只看接收 / 只看发送，方便确认面板帧到底发出去没有">
+                  <ComboBoxItem Content="全部"/>
+                  <ComboBoxItem Content="RX"/>
+                  <ComboBoxItem Content="TX"/>
+                </ComboBox>
+                <TextBlock Text="显示" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ComboBox x:Name="CmbTraceMode" Width="128" SelectedIndex="0" Margin="0,0,10,0"
+                          SelectionChanged="CmbTraceMode_SelectionChanged"
+                          ToolTip="合并同 ID：周期帧合成一行并显示次数/周期；只显示变化：数据没变的重复帧不入列表">
+                  <ComboBoxItem Content="全部帧"/>
+                  <ComboBoxItem Content="合并同 ID"/>
+                  <ComboBoxItem Content="只显示变化"/>
+                </ComboBox>
                 <TextBlock Text="关注" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <TextBox x:Name="TxtWatch" Width="150" FontFamily="Consolas" Margin="0,0,10,0"
                          TextChanged="TxtWatch_TextChanged"
@@ -297,6 +317,8 @@
                     <DataGridTextColumn Header="类型" Binding="{Binding FrameTypeText}" Width="76"/>
                     <DataGridTextColumn Header="ID" Binding="{Binding IdText}" Width="92"/>
                     <DataGridTextColumn Header="DLC" Binding="{Binding Dlc}" Width="46"/>
+                    <DataGridTextColumn Header="次数" Binding="{Binding RepeatText}" Width="46"/>
+                    <DataGridTextColumn Header="周期" Binding="{Binding CycleText}" Width="52"/>
                     <DataGridTextColumn Header="数据" Binding="{Binding DataText}" Width="*">
                       <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
@@ -345,6 +367,8 @@
                         <DataGridTextColumn Header="类型" Binding="{Binding FrameTypeText}" Width="76"/>
                         <DataGridTextColumn Header="ID" Binding="{Binding IdText}" Width="92"/>
                         <DataGridTextColumn Header="DLC" Binding="{Binding Dlc}" Width="46"/>
+                        <DataGridTextColumn Header="次数" Binding="{Binding RepeatText}" Width="46"/>
+                        <DataGridTextColumn Header="周期" Binding="{Binding CycleText}" Width="52"/>
                         <DataGridTextColumn Header="数据" Binding="{Binding DataText}" Width="*">
                           <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
@@ -402,6 +426,10 @@
                       Click="BtnPanelStart_Click" ToolTip="恢复面板周期帧发送"/>
               <Button x:Name="BtnPanelReset" Content="复位全 0" Width="76" Margin="6,0,0,0" Height="24" FontSize="12"
                       Click="BtnPanelReset_Click" ToolTip="把所有面板报文清零并各发一帧（相当于把按键都松开）"/>
+              <Button x:Name="BtnPanelSaveState" Content="保存状态" Width="76" Margin="10,0,0,0" Height="24" FontSize="12"
+                      Click="BtnPanelSaveState_Click" ToolTip="把当前所有面板报文的数据存到 panel_state.json"/>
+              <Button x:Name="BtnPanelLoadState" Content="载入状态" Width="76" Margin="6,0,0,0" Height="24" FontSize="12"
+                      Click="BtnPanelLoadState_Click" ToolTip="读回 panel_state.json 里的状态并各发一帧"/>
               <CheckBox x:Name="ChkSeedFromRx" Content="以最新接收帧为底" VerticalAlignment="Center"
                         Margin="16,0,0,0" IsChecked="True" Checked="PanelOption_Changed" Unchecked="PanelOption_Changed"/>
             </WrapPanel>
