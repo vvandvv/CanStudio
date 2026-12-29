@@ -249,7 +249,9 @@ namespace CanStudio.Panel
                 builder.Append(item.TargetSignal.Order == ByteOrder.Motorola ? " · 大端" : " · 小端");
                 builder.Append("\n帧：").Append(item.TargetMessage == null ? item.CanIdText : item.TargetMessage.IdText + " " + item.TargetMessage.Name);
                 builder.Append(" · 按住=").Append(item.OnValue.ToString("0.###")).Append(" 松开=").Append(item.OffValue.ToString("0.###"));
-                builder.Append("\n按住方式：").Append(item.Mode == PanelButtonMode.Toggle ? "点击翻转" : "按住为 1、松开为 0");
+                builder.Append("\n按住方式：").Append(item.Mode == PanelButtonMode.Toggle
+                    ? "点击翻转，翻转后保持该值"
+                    : "按住写入该值并持续发送，满 1s 转长按值，松开回 " + item.OffValue.ToString("0.###"));
                 return builder.ToString();
             }
 

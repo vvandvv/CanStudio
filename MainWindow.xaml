@@ -468,14 +468,14 @@
                 <ComboBoxItem Content="CH1"/>
                 <ComboBoxItem Content="CH2"/>
               </ComboBox>
-              <TextBlock Text="按住方式" VerticalAlignment="Center" Margin="14,0,6,0"/>
-              <ComboBox x:Name="CmbHoldMode" Width="164" SelectedIndex="0" SelectionChanged="PanelOption_Changed">
-                <ComboBoxItem Content="单次（按下/松开各一帧）"/>
-                <ComboBoxItem Content="周期重发（按住连续发）"/>
+              <TextBlock Text="发送方式" VerticalAlignment="Center" Margin="14,0,6,0"/>
+              <ComboBox x:Name="CmbHoldMode" Width="196" SelectedIndex="1" SelectionChanged="PanelOption_Changed">
+                <ComboBoxItem Content="单次（只在按键时发）"/>
+                <ComboBoxItem Content="周期发送（空闲也按周期发）"/>
               </ComboBox>
               <TextBlock Text="周期 ms" VerticalAlignment="Center" Margin="14,0,6,0"/>
               <TextBox x:Name="TxtHoldInterval" Width="58" Text="200" VerticalContentAlignment="Center"
-                       TextChanged="PanelOption_Changed"/>
+                       TextChanged="PanelOption_Changed" ToolTip="信号库里没写 cycle_ms 时，用这个周期"/>
               <CheckBox x:Name="ChkSeedFromRx" Content="以最新接收帧为底" VerticalAlignment="Center"
                         Margin="16,0,0,0" IsChecked="True" Checked="PanelOption_Changed" Unchecked="PanelOption_Changed"/>
             </WrapPanel>
@@ -483,7 +483,7 @@
             <Border DockPanel.Dock="Top" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA"
                     BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
               <TextBlock TextWrapping="Wrap" LineHeight="21" Foreground="#FF4B5563"
-                         Text="面板 JSON 只描述“按哪个键、改哪个信号”，信号在报文里的位置由信号库 JSON 提供（报文 ID、信号名、起始位/长度/字节序）。按住类按钮按下写 1、松开写 0；翻转类按钮点一下切换。未在信号库里找到的信号，对应按钮会置灰。发送前请先在上方设备栏 Attach。"/>
+                         Text="面板 JSON 只描述“按哪个键、改哪个信号”，信号在报文里的位置由信号库 JSON 提供。发送按 GX26 协议来：默认“周期发送”，按报文周期（信号库 cycle_ms，GX26 是 200ms）持续发送当前状态帧，和真实开关模块一样一直挂在总线上。按下写 1（短按，只发一帧），按住满 1s 自动换成 2（长按，按住期间持续发送），松开回 0；短按那一帧的 1 会占满一个报文周期再回 0，避免一闪而过 ECU 没采到。周期帧不回显不录制，只有状态变化那一帧进接收列表并录制。未在信号库里找到的信号，对应按钮会置灰。发送前请先在上方设备栏 Attach。"/>
             </Border>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">

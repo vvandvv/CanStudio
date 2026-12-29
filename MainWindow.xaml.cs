@@ -60,8 +60,23 @@ namespace CanStudio
 
         /// <summary>每个报文 ID 一份 8 字节影子数据，多个按钮改同一帧的不同位时互不覆盖。</summary>
         private readonly Dictionary<uint, byte[]> _panelShadow = new Dictionary<uint, byte[]>();
-        private DispatcherTimer _holdTimer;
-        private PanelItem _holdItem;
+
+        /// <summary>面板用到的报文（周期发送时逐个按报文周期发）。</summary>
+        private readonly List<MessageDef> _panelMessages = new List<MessageDef>();
+        private readonly Dictionary<uint, long> _panelNextDue = new Dictionary<uint, long>();
+        private DispatcherTimer _panelCycleTimer;
+
+        /// <summary>正在按住的按钮：按下时刻 + 是否已经切到“长按”值。</summary>
+        private readonly Dictionary<PanelItem, PanelHold> _panelHolds = new Dictionary<PanelItem, PanelHold>();
+
+        /// <summary>协议里的长按阈值：按住满 1s 由短按值 1 切成长按值 2。</summary>
+        private const int PanelLongPressMs = 1000;
+
+        private sealed class PanelHold
+        {
+            public long DownTicks;
+            public bool LongSent;
+        }
 
         // ---- CSV 录制回放 ----
         private readonly List<PlaybackItem> _playbackItems = new List<PlaybackItem>();
@@ -1078,7 +1093,7 @@ namespace CanStudio
             foreach (var group in _sendGroups) group.StopSending();
         }
 
-        private bool TransmitFrame(CanFrame frame, bool echo, FrameSource source = FrameSource.None)
+        private bool TransmitFrame(CanFrame frame, bool echo, FrameSource source = FrameSource.None, bool record = true)
         {
             var device = _device;
             if (device == null || !device.IsOpen) return false;
@@ -1104,7 +1119,7 @@ namespace CanStudio
 
             // 录制只收手动发送（蓝色标）的帧
             var recorder = _sendRecorder;
-            if (recorder != null && source == FrameSource.Manual)
+            if (record && recorder != null && source == FrameSource.Manual)
             {
                 frame.Time = DateTime.Now;
                 recorder.Write(frame);
@@ -2121,7 +2136,8 @@ namespace CanStudio
             }
             else if (ReferenceEquals(sender, CmbPanelChannel))
             {
-                StopHoldTimer();
+                // 换通道后重新计时，避免新旧通道交错
+                _panelNextDue.Clear();
             }
         }
 
@@ -2141,6 +2157,7 @@ namespace CanStudio
             ResolvePanelSignals(config, out resolved, out unresolved);
 
             int count = PanelBuilder.Build(PanelHost, config, OnPanelPress, OnPanelRelease);
+            CollectPanelMessages(config);
 
             _panelConfig = config;
             _panelPath = path;
@@ -2196,22 +2213,54 @@ namespace CanStudio
         {
             if (item == null) return;
 
+            // 翻转按钮：点一下就把信号翻到新状态发一帧，之后由周期帧维持
             if (item.Mode == PanelButtonMode.Toggle)
             {
                 PanelSend(item, item.ToggleOn);
                 return;
             }
 
+            // 按住型：按下先按协议写 1（短按）发一帧，按住满 1s 再切成长按值 2
             PanelSend(item, true);
-            if (CmbHoldMode.SelectedIndex == 1) StartHoldTimer(item, HoldIntervalMs);
+
+            if (item.TargetSignal != null && item.TargetMessage != null)
+            {
+                _panelHolds[item] = new PanelHold { DownTicks = Environment.TickCount64 };
+            }
         }
 
         private void OnPanelRelease(PanelItem item)
         {
             if (item == null || item.Mode == PanelButtonMode.Toggle) return;
 
-            StopHoldTimer();
-            PanelSend(item, false);
+            PanelHold hold;
+            long elapsed = 0;
+            if (_panelHolds.TryGetValue(item, out hold))
+            {
+                elapsed = Environment.TickCount64 - hold.DownTicks;
+                _panelHolds.Remove(item);
+            }
+
+            if (item.TargetSignal == null || item.TargetMessage == null)
+            {
+                PanelSend(item, false);
+                return;
+            }
+
+            int interval = PanelInterval(item.TargetMessage);
+
+            if (elapsed >= interval)
+            {
+                PanelSend(item, false);
+            }
+            else
+            {
+                // 短按：协议是“发一帧”，这一帧的 1 要占满一个报文周期，
+                // 所以先只把影子写回 0，等满一个周期再由周期帧把 0 带出去
+                PanelWrite(item, false);
+                _panelNextDue[item.TargetMessage.Id] =
+                    Environment.TickCount64 + Math.Max(20, interval - elapsed);
+            }
         }
 
         private int HoldIntervalMs
@@ -2224,26 +2273,145 @@ namespace CanStudio
             }
         }
 
-        private void StartHoldTimer(PanelItem item, int intervalMs)
+        /// <summary>该报文的发送周期：信号库 cycle_ms，缺省用界面上的“周期 ms”。</summary>
+        private int PanelInterval(MessageDef message)
         {
-            if (_holdTimer == null)
-            {
-                _holdTimer = new DispatcherTimer();
-                _holdTimer.Tick += delegate
-                {
-                    if (_holdItem != null) PanelSend(_holdItem, true);
-                };
-            }
-
-            _holdItem = item;
-            _holdTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(20, intervalMs));
-            _holdTimer.Start();
+            int interval = message != null && message.CycleMs > 0 ? message.CycleMs : HoldIntervalMs;
+            return interval < 20 ? 20 : interval;
         }
 
-        private void StopHoldTimer()
+        /// <summary>收集面板用到的报文，并按需启动周期发送定时器。</summary>
+        private void CollectPanelMessages(PanelConfig config)
         {
-            if (_holdTimer != null) _holdTimer.Stop();
-            _holdItem = null;
+            _panelMessages.Clear();
+            _panelNextDue.Clear();
+            _panelHolds.Clear();
+
+            if (config != null && config.IsCanvas)
+            {
+                var seen = new HashSet<uint>();
+                foreach (var item in config.Buttons)
+                {
+                    if (item == null || item.TargetMessage == null) continue;
+                    if (!seen.Add(item.TargetMessage.Id)) continue;
+                    _panelMessages.Add(item.TargetMessage);
+                }
+            }
+
+            EnsurePanelCycleTimer();
+        }
+
+        private void EnsurePanelCycleTimer()
+        {
+            if (_panelCycleTimer != null) return;
+
+            _panelCycleTimer = new DispatcherTimer();
+            _panelCycleTimer.Interval = TimeSpan.FromMilliseconds(20);
+            _panelCycleTimer.Tick += PanelCycleTick;
+            _panelCycleTimer.Start();
+        }
+
+        /// <summary>周期帧：按住期间一定要持续发；空闲时是否常发由“发送方式”决定。</summary>
+        private void PanelCycleTick(object sender, EventArgs e)
+        {
+            if (_panelMessages.Count == 0) return;
+
+            var device = _device;
+            if (device == null || !device.IsOpen) return;
+
+            long now = Environment.TickCount64;
+
+            // 按住满 1s 的按钮先把值切成长按值 2
+            UpgradeLongHolds(now);
+
+            bool idlePeriodic = CmbHoldMode != null && CmbHoldMode.SelectedIndex == 1;
+
+            foreach (var message in _panelMessages)
+            {
+                if (!idlePeriodic && !IsHeldMessage(message)) continue;
+
+                long due;
+                if (_panelNextDue.TryGetValue(message.Id, out due) && now < due) continue;
+
+                _panelNextDue[message.Id] = now + PanelInterval(message);
+
+                var payload = GetPanelShadow(message);
+                var frame = BuildPanelFrame(message, payload, message.Id > 0x7FF);
+
+                // 周期帧不回显、不录制，避免刷屏；按键状态变化时那一帧才回显和录制
+                TransmitFrame(frame, false, FrameSource.Manual, false);
+            }
+        }
+
+        /// <summary>按住满 1s：把值从 1 换成信号表里的“长按”值（通常 2）并立即发一帧。</summary>
+        private void UpgradeLongHolds(long now)
+        {
+            if (_panelHolds.Count == 0) return;
+
+            foreach (var pair in _panelHolds)
+            {
+                var hold = pair.Value;
+                if (hold.LongSent) continue;
+                if (now - hold.DownTicks < PanelLongPressMs) continue;
+
+                var item = pair.Key;
+                if (item.TargetSignal == null || item.TargetMessage == null) continue;
+
+                double longValue;
+                if (!TryGetLongValue(item.TargetSignal, out longValue)) continue;
+
+                hold.LongSent = true;
+                PanelSend(item, longValue);
+            }
+        }
+
+        /// <summary>信号状态表里带“长按”的那个值（例如 2=ON1-长按≥1s）。</summary>
+        private static bool TryGetLongValue(SignalDef signal, out double physical)
+        {
+            physical = 0;
+            if (signal == null || signal.Values == null) return false;
+
+            foreach (var pair in signal.Values)
+            {
+                var text = pair.Value;
+                if (string.IsNullOrEmpty(text)) continue;
+                if (text.IndexOf("长按", StringComparison.Ordinal) < 0) continue;
+                if (text.IndexOf("等同", StringComparison.Ordinal) >= 0) continue;
+
+                physical = SignalCodec.RawToPhysical(signal, pair.Key);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>这一帧上是否有按钮正被按住。</summary>
+        private bool IsHeldMessage(MessageDef message)
+        {
+            if (_panelHolds.Count == 0) return false;
+
+            foreach (var pair in _panelHolds)
+            {
+                var msg = pair.Key.TargetMessage;
+                if (msg != null && msg.Id == message.Id) return true;
+            }
+
+            return false;
+        }
+
+        private CanFrame BuildPanelFrame(MessageDef message, byte[] payload, bool extended)
+        {
+            return new CanFrame
+            {
+                Time = DateTime.Now,
+                Channel = (uint)CmbPanelChannel.SelectedIndex,
+                Dir = "TX",
+                Extended = extended,
+                Remote = false,
+                Id = message.Id,
+                Data = (byte[])payload.Clone(),
+                Dlc = message.Dlc
+            };
         }
 
         /// <summary>取该报文的影子数据；首次使用时按设置从最新接收帧取底。</summary>
@@ -2273,21 +2441,42 @@ namespace CanStudio
             return payload;
         }
 
-        /// <summary>按下 / 松开（或翻转）时向总线发送一帧。</summary>
+        /// <summary>按下 / 松开（或翻转）时写入信号并立即发送一帧。</summary>
         private void PanelSend(PanelItem item, bool on)
         {
+            if (item == null) return;
+            PanelSend(item, on ? item.OnValue : item.OffValue, true);
+        }
+
+        /// <summary>写入指定物理值并发送一帧。</summary>
+        private void PanelSend(PanelItem item, double physical)
+        {
+            if (item == null) return;
+            PanelSend(item, physical, true);
+        }
+
+        /// <summary>只把值写进影子数据，不发帧（等周期帧带出去）。</summary>
+        private void PanelWrite(PanelItem item, bool on)
+        {
+            if (item == null) return;
+            PanelSend(item, on ? item.OnValue : item.OffValue, false);
+        }
+
+        private void PanelSend(PanelItem item, double physical, bool transmit)
+        {
+            if (item == null) return;
+
             var device = _device;
             if (device == null || !device.IsOpen)
             {
                 Status("请先在上方设备栏点击 Attach 连接设备");
-                StopHoldTimer();
                 return;
             }
 
             // 旧分组格式：固定字节直接发送
-            if (item.TargetSignal == null)
+            if (item.TargetSignal == null || item.TargetMessage == null)
             {
-                if (item.Payload == null) return;
+                if (!transmit || item.Payload == null) return;
 
                 var legacy = new CanFrame
                 {
@@ -2310,26 +2499,20 @@ namespace CanStudio
 
             var signal = item.TargetSignal;
             var message = item.TargetMessage;
-            double physical = on ? item.OnValue : item.OffValue;
             long raw = SignalCodec.PhysicalToRaw(signal, physical);
 
             var payload = GetPanelShadow(message);
             SignalCodec.Encode(payload, signal, raw);
 
-            var frame = new CanFrame
-            {
-                Time = DateTime.Now,
-                Channel = (uint)CmbPanelChannel.SelectedIndex,
-                Dir = "TX",
-                Extended = item.IsExtended,
-                Remote = false,
-                Id = message.Id,
-                Data = (byte[])payload.Clone(),
-                Dlc = message.Dlc
-            };
+            if (!transmit) return;
+
+            var frame = BuildPanelFrame(message, payload, item.IsExtended);
 
             if (TransmitFrame(frame, true, FrameSource.Manual))
             {
+                // 状态变化这一帧已经发出，下一周期从此刻重新计时
+                _panelNextDue[message.Id] = Environment.TickCount64 + PanelInterval(message);
+
                 Status("面板发送 " + item.Label + " · " + signal.Name + "=" + raw +
                        "（" + physical.ToString("0.###") + "）· " + message.IdText + " " + SignalCodec.ToHexText(payload));
             }
