@@ -234,7 +234,9 @@ dt_ms,ch,id,ext,rtr,dlc,data
 - 工具栏“按住方式”：**单次** = 按下发一帧、松开发一帧；**周期重发** = 按住期间按“周期 ms”连发，松开停止并发一帧 `off`（模拟真实按键报文的 200ms 周期）；
 - 未在信号库里找到的信号，按钮显示为灰色不可点，状态栏会提示可用 / 未匹配数量。
 
-`samples`：`app\panel.canvas.sample.json` + `app\signals.sample.json`（小样例，位定义仅示意）；`app\GX26.panel.json` + `app\GX26.signals.todo.json` 是实际 GX26 面板，信号库中未填位定义的信号需要按协议补齐。
+`samples`：`app\panel.canvas.sample.json` + `app\signals.sample.json`（小样例，位定义仅示意）；`app\GX26.panel.json` + `app\GX26.signals.json` 是实际 GX26 面板及其完整信号库——信号库由 vSpy 工程 `Gx26.vs3` 导出（213 帧 / 1035 个信号，含状态值文字），载入后 30 个按钮全部可用。
+
+> `Gx26.vs3` 里每个信号的 `Equation` 形如 `~offset,factor,start_bit,length`（本工程 factor 均为 1、offset 为 0），`StateTable` 是取值文字；信号库就是按这个规则转成 JSON 的，所以位号与 vSpy 面板完全一致。
 
 ### 5.5 设备配置 `devices\<设备名>.json`
 

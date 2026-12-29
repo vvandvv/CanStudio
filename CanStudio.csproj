@@ -49,8 +49,8 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <Content Include="Templates\GX26.signals.todo.json">
-      <Link>GX26.signals.todo.json</Link>
+    <Content Include="Templates\GX26.signals.json">
+      <Link>GX26.signals.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
