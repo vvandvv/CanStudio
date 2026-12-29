@@ -1,0 +1,83 @@
+{
+  "//": "示例信号库：演示格式，位定义仅作参考，请按实际协议文档核对后再用",
+  "name": "示例信号库（位置需核对）",
+  "messages": [
+    {
+      "id": "0x18FF61D0",
+      "name": "Can_button",
+      "dlc": 8,
+      "cycle_ms": 200,
+      "signals": [
+        {
+          "name": "ICSwt_MenuUp",
+          "byte": 3,
+          "bit": 4,
+          "length": 3,
+          "values": { "0": "释放", "1": "短按", "2": "长按", "3": "Error", "4": "不可用" },
+          "note": "示例位置：byte3 bit4-6"
+        },
+        {
+          "name": "ICSwt_MenuDown",
+          "byte": 3,
+          "bit": 1,
+          "length": 3,
+          "values": { "0": "释放", "1": "短按", "2": "长按" },
+          "note": "示例位置：byte3 bit1-3"
+        },
+        {
+          "name": "ICSwt_MenuLeft",
+          "byte": 2,
+          "bit": 6,
+          "length": 3,
+          "values": { "0": "释放", "1": "短按", "2": "长按" },
+          "note": "示例位置：byte2 bit6-8"
+        },
+        {
+          "name": "ICSwt_MenuRight",
+          "byte": 2,
+          "bit": 1,
+          "length": 3,
+          "values": { "0": "释放", "1": "短按", "2": "长按" },
+          "note": "示例位置：byte2 bit1-3"
+        },
+        {
+          "name": "ICSwt_MenuCfm",
+          "byte": 4,
+          "bit": 1,
+          "length": 3,
+          "values": { "0": "释放", "1": "短按", "2": "长按" },
+          "note": "示例位置：byte4 bit1-3"
+        },
+        {
+          "name": "Music_OnPause",
+          "start_bit": 40,
+          "length": 2,
+          "values": { "0": "播放", "1": "暂停" },
+          "note": "示例位置：byte6 bit1-2（小端）"
+        }
+      ]
+    },
+    {
+      "id": "0x18FF63D4",
+      "name": "Can_sleeper_panel",
+      "dlc": 8,
+      "cycle_ms": 200,
+      "signals": [
+        {
+          "name": "Songs_add",
+          "byte": 2,
+          "bit": 1,
+          "length": 3,
+          "values": { "0": "释放", "1": "短按", "2": "长按" }
+        },
+        {
+          "name": "Songs_minus",
+          "byte": 2,
+          "bit": 4,
+          "length": 3,
+          "values": { "0": "释放", "1": "短按", "2": "长按" }
+        }
+      ]
+    }
+  ]
+}

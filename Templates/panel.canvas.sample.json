@@ -1,0 +1,54 @@
+{
+  "panel": "示例面板",
+  "grid": { "snap": true, "show": true, "step": 20 },
+  "buttons": [
+    {
+      "name": "MenuUp",
+      "label": "菜单上",
+      "type": "button",
+      "x": 10, "y": 10, "w": 120, "h": 40,
+      "binding": { "can_id": "0x18FF61D0", "signal": "ICSwt_MenuUp" },
+      "props": { "mode": "hold", "action": "signal", "on_value": 1.0, "off_value": 0.0 }
+    },
+    {
+      "name": "MenuDown",
+      "label": "菜单下",
+      "type": "button",
+      "x": 150, "y": 10, "w": 120, "h": 40,
+      "binding": { "can_id": "0x18FF61D0", "signal": "ICSwt_MenuDown" },
+      "props": { "mode": "hold", "action": "signal", "on_value": 1.0, "off_value": 0.0 }
+    },
+    {
+      "name": "MenuLeft",
+      "label": "菜单左",
+      "type": "button",
+      "x": 290, "y": 10, "w": 120, "h": 40,
+      "binding": { "can_id": "0x18FF61D0", "signal": "ICSwt_MenuLeft" },
+      "props": { "mode": "hold", "action": "signal", "on_value": 1.0, "off_value": 0.0 }
+    },
+    {
+      "name": "MenuRight",
+      "label": "菜单右",
+      "type": "button",
+      "x": 10, "y": 60, "w": 120, "h": 40,
+      "binding": { "can_id": "0x18FF61D0", "signal": "ICSwt_MenuRight" },
+      "props": { "mode": "hold", "action": "signal", "on_value": 1.0, "off_value": 0.0 }
+    },
+    {
+      "name": "play",
+      "label": "播放/暂停",
+      "type": "button",
+      "x": 150, "y": 60, "w": 120, "h": 40,
+      "binding": { "can_id": "0x18FF61D0", "signal": "Music_OnPause" },
+      "props": { "mode": "toggle", "action": "signal", "on_value": 1.0, "off_value": 0.0 }
+    },
+    {
+      "name": "SongsAdd",
+      "label": "曲目+（短按）",
+      "type": "button",
+      "x": 290, "y": 60, "w": 120, "h": 40,
+      "binding": { "can_id": "0x18FF63D4", "signal": "Songs_add" },
+      "props": { "mode": "hold", "action": "signal", "on_value": 1.0, "off_value": 0.0 }
+    }
+  ]
+}

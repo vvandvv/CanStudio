@@ -1,0 +1,580 @@
+{
+  "panel": "GX26面板",
+  "grid": {
+    "snap": false,
+    "show": true,
+    "step": 20
+  },
+  "buttons": [
+    {
+      "name": "MenuUp",
+      "label": "MenuUp",
+      "type": "button",
+      "x": 10,
+      "y": 10,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "ICSwt_MenuUp"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "MenuDown",
+      "label": "MenuDown",
+      "type": "button",
+      "x": 10,
+      "y": 58,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "ICSwt_MenuDown"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "MenuLeft",
+      "label": "MenuLeft",
+      "type": "button",
+      "x": 10,
+      "y": 106,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "ICSwt_MenuLeft"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "MenuRight",
+      "label": "MenuRight",
+      "type": "button",
+      "x": 10,
+      "y": 154,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "ICSwt_MenuRight"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "MenuConfirm",
+      "label": "MenuConfirm",
+      "type": "button",
+      "x": 10,
+      "y": 202,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "ICSwt_MenuCfm"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "play",
+      "label": "播放/暂停",
+      "type": "button",
+      "x": 10,
+      "y": 250,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Music_OnPause"
+      },
+      "props": {
+        "mode": "toggle",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button111",
+      "label": "曲目+_短按",
+      "type": "button",
+      "x": 157,
+      "y": 12,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Music_SrUp_Next"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button112",
+      "label": "曲目-_短按",
+      "type": "button",
+      "x": 157,
+      "y": 60,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Music_SrDwn_Last"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button113",
+      "label": "音量+_短按",
+      "type": "button",
+      "x": 157,
+      "y": 108,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Muisc_VolUp_Plus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button114",
+      "label": "音量-_短按",
+      "type": "button",
+      "x": 157,
+      "y": 156,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Muisc_VolDwn_Minus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button115",
+      "label": "挂断/静音_短按",
+      "type": "button",
+      "x": 157,
+      "y": 204,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "BluePhn_HangUp_Mute"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button116",
+      "label": "接听/语音_短按",
+      "type": "button",
+      "x": 157,
+      "y": 252,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "BluePhn_Answer_IntelligentVoice"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button117",
+      "label": "SRC_短按",
+      "type": "button",
+      "x": 157,
+      "y": 300,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Music_SrSel"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button118",
+      "label": "卧铺曲目+_短按",
+      "type": "button",
+      "x": 157,
+      "y": 348,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Songs_add"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button119",
+      "label": "卧铺曲目-_短按",
+      "type": "button",
+      "x": 157,
+      "y": 396,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Songs_minus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button120",
+      "label": "卧铺音量+_短按",
+      "type": "button",
+      "x": 157,
+      "y": 444,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Volume_add"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button121",
+      "label": "卧铺音量-_短按",
+      "type": "button",
+      "x": 157,
+      "y": 492,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Volume_minus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button122",
+      "label": "卧铺SRC_短按",
+      "type": "button",
+      "x": 157,
+      "y": 540,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Entertainment_Interface_SRC_Select"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 1.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button124",
+      "label": "曲目+_长按",
+      "type": "button",
+      "x": 307,
+      "y": 12,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Music_SrUp_Next"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button125",
+      "label": "曲目-_长按",
+      "type": "button",
+      "x": 307,
+      "y": 60,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Music_SrDwn_Last"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button126",
+      "label": "音量+_长按",
+      "type": "button",
+      "x": 307,
+      "y": 108,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Muisc_VolUp_Plus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button127",
+      "label": "音量-_长按",
+      "type": "button",
+      "x": 307,
+      "y": 156,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Muisc_VolDwn_Minus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button128",
+      "label": "挂断/静音_长按",
+      "type": "button",
+      "x": 307,
+      "y": 204,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "BluePhn_HangUp_Mute"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button129",
+      "label": "接听/语音_长按",
+      "type": "button",
+      "x": 307,
+      "y": 252,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "BluePhn_Answer_IntelligentVoice"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button130",
+      "label": "SRC_长按",
+      "type": "button",
+      "x": 307,
+      "y": 300,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF61D0",
+        "signal": "Music_SrSel"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button131",
+      "label": "卧铺曲目+_长按",
+      "type": "button",
+      "x": 307,
+      "y": 348,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Songs_add"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button132",
+      "label": "卧铺曲目-_长按",
+      "type": "button",
+      "x": 307,
+      "y": 396,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Songs_minus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button133",
+      "label": "卧铺音量+_长按",
+      "type": "button",
+      "x": 307,
+      "y": 444,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Volume_add"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button134",
+      "label": "卧铺音量-_长按",
+      "type": "button",
+      "x": 307,
+      "y": 492,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Volume_minus"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    },
+    {
+      "name": "Button135",
+      "label": "卧铺SRC_长按",
+      "type": "button",
+      "x": 307,
+      "y": 540,
+      "w": 120,
+      "h": 40,
+      "binding": {
+        "can_id": "0x18FF63D4",
+        "signal": "Entertainment_Interface_SRC_Select"
+      },
+      "props": {
+        "mode": "hold",
+        "action": "signal",
+        "on_value": 2.0,
+        "off_value": 0.0
+      }
+    }
+  ]
+}

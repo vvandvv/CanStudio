@@ -7,10 +7,30 @@ using System.Text.Json.Serialization;
 
 namespace CanStudio.Panel
 {
+    /// <summary>按钮的触发方式。</summary>
+    public enum PanelButtonMode
+    {
+        /// <summary>按住为 1，松开为 0。</summary>
+        Hold,
+
+        /// <summary>点击翻转。</summary>
+        Toggle
+    }
+
+    /// <summary>画布网格设置（vSpy 风格面板）。</summary>
+    public sealed class PanelGrid
+    {
+        public bool Show { get; set; } = true;
+
+        public bool Snap { get; set; } = true;
+
+        public int Step { get; set; } = 20;
+    }
+
     /// <summary>控制面板配置文件根节点。</summary>
     public sealed class PanelConfig
     {
-        /// <summary>面板名称，显示在页面顶部。</summary>
+        /// <summary>兼容 vSpy 的 panel 字段，也可写 name。</summary>
         public string Name { get; set; }
 
         /// <summary>默认通道，1 表示 CH1，2 表示 CH2。</summary>
@@ -19,7 +39,21 @@ namespace CanStudio.Panel
         /// <summary>默认是否使用扩展帧；留空则按 ID 自动判断。</summary>
         public bool? Extended { get; set; }
 
+        /// <summary>绝对坐标画布（vSpy 风格）网格设置。</summary>
+        public PanelGrid Grid { get; set; }
+
+        /// <summary>绝对坐标画布按钮；非空时按画布渲染，忽略 groups。</summary>
+        public List<PanelItem> Buttons { get; set; }
+
+        /// <summary>分组式布局（兼容旧配置）。</summary>
         public List<PanelGroup> Groups { get; set; } = new List<PanelGroup>();
+
+        /// <summary>是否画布（绝对坐标）模式。</summary>
+        [JsonIgnore]
+        public bool IsCanvas
+        {
+            get { return Buttons != null && Buttons.Count > 0; }
+        }
     }
 
     /// <summary>一个分组，对应界面上的一个 GroupBox。</summary>
@@ -33,10 +67,80 @@ namespace CanStudio.Panel
         public List<PanelItem> Items { get; set; } = new List<PanelItem>();
     }
 
-    /// <summary>一个可点击按钮及其要发送的报文。</summary>
+    /// <summary>按钮绑定的报文与信号（vSpy 的 binding 节点）。</summary>
+    public sealed class PanelBindingDef
+    {
+        [JsonPropertyName("can_id")]
+        public string CanId { get; set; }
+
+        [JsonPropertyName("signal")]
+        public string Signal { get; set; }
+    }
+
+    /// <summary>按钮行为参数（vSpy 的 props 节点）。</summary>
+    public sealed class PanelPropsDef
+    {
+        [JsonPropertyName("mode")]
+        public string Mode { get; set; }
+
+        [JsonPropertyName("action")]
+        public string Action { get; set; }
+
+        [JsonPropertyName("on_value")]
+        public double? OnValue { get; set; }
+
+        [JsonPropertyName("off_value")]
+        public double? OffValue { get; set; }
+    }
+
+    /// <summary>一个可点击按钮及其要发送的报文 / 信号。</summary>
     public sealed class PanelItem
     {
+        // ---------- 公共 ----------
+
         public string Label { get; set; }
+
+        /// <summary>画布模式下按钮名称（vSpy 的 name）。</summary>
+        public string Name { get; set; }
+
+        /// <summary>元素类型，目前只支持 button。</summary>
+        public string Type { get; set; }
+
+        /// <summary>鼠标悬停提示，留空则显示帧/信号信息。</summary>
+        public string Note { get; set; }
+
+        // ---------- 画布布局（vSpy） ----------
+
+        public double X { get; set; }
+
+        public double Y { get; set; }
+
+        public double W { get; set; } = 120;
+
+        public double H { get; set; } = 40;
+
+        /// <summary>触发方式：hold / toggle。</summary>
+        public PanelButtonMode Mode { get; set; } = PanelButtonMode.Hold;
+
+        /// <summary>按下（或翻转打开）时写入的物理值。</summary>
+        public double OnValue { get; set; } = 1;
+
+        /// <summary>松开（或翻转关闭）时写入的物理值。</summary>
+        public double OffValue { get; set; }
+
+        /// <summary>绑定：报文 ID 文本。</summary>
+        public string CanIdText { get; set; }
+
+        /// <summary>绑定：信号名称。</summary>
+        public string SignalName { get; set; }
+
+        /// <summary>vSpy 的 binding 节点。</summary>
+        public PanelBindingDef Binding { get; set; }
+
+        /// <summary>vSpy 的 props 节点。</summary>
+        public PanelPropsDef Props { get; set; }
+
+        // ---------- 旧分组格式（直接给字节） ----------
 
         /// <summary>帧 ID，十六进制字符串，可带 0x 前缀。</summary>
         public string Id { get; set; }
@@ -50,13 +154,31 @@ namespace CanStudio.Panel
         /// <summary>覆盖默认帧格式。</summary>
         public bool? Extended { get; set; }
 
-        /// <summary>鼠标悬停提示，留空则显示帧信息。</summary>
-        public string Note { get; set; }
+        // ---------- 解析结果 ----------
 
         [JsonIgnore] public uint FrameId { get; set; }
+
         [JsonIgnore] public byte[] Payload { get; set; }
+
         [JsonIgnore] public bool IsExtended { get; set; }
+
         [JsonIgnore] public uint ChannelIndex { get; set; }
+
+        /// <summary>信号库中对应的报文。</summary>
+        [JsonIgnore] public MessageDef TargetMessage { get; set; }
+
+        /// <summary>信号库中对应的信号。</summary>
+        [JsonIgnore] public SignalDef TargetSignal { get; set; }
+
+        /// <summary>翻转按钮的当前状态（true 表示已打开）。</summary>
+        [JsonIgnore] public bool ToggleOn { get; set; }
+
+        /// <summary>是否可以直接发送（信号已解析或为旧格式的固定字节）。</summary>
+        [JsonIgnore]
+        public bool IsResolved
+        {
+            get { return TargetSignal != null || (Payload != null && !string.IsNullOrEmpty(Id)); }
+        }
     }
 
     /// <summary>读取并校验控制面板配置。</summary>
@@ -108,13 +230,115 @@ namespace CanStudio.Panel
                 return false;
             }
 
-            if (parsed.Groups == null || parsed.Groups.Count == 0)
+            var problems = new List<string>();
+
+            if (parsed.Buttons != null && parsed.Buttons.Count > 0)
             {
-                error = "配置中没有任何分组（groups）";
+                ValidateCanvas(parsed, problems);
+            }
+            else
+            {
+                ValidateGroups(parsed, problems);
+            }
+
+            if (problems.Count > 0)
+            {
+                error = string.Join(Environment.NewLine, problems.ToArray());
                 return false;
             }
 
-            var problems = new List<string>();
+            if (string.IsNullOrWhiteSpace(parsed.Name)) parsed.Name = Path.GetFileNameWithoutExtension(path);
+            if (parsed.Grid == null) parsed.Grid = new PanelGrid();
+            if (parsed.Grid.Step <= 0) parsed.Grid.Step = 20;
+
+            config = parsed;
+            return true;
+        }
+
+        /// <summary>画布模式（vSpy 风格 buttons 数组）。</summary>
+        private static void ValidateCanvas(PanelConfig parsed, List<string> problems)
+        {
+            for (int i = 0; i < parsed.Buttons.Count; i++)
+            {
+                var item = parsed.Buttons[i];
+                string where = "第 " + (i + 1) + " 个按钮";
+
+                if (item == null) { problems.Add(where + "为空"); continue; }
+
+                if (!string.IsNullOrWhiteSpace(item.Type) &&
+                    !string.Equals(item.Type, "button", StringComparison.OrdinalIgnoreCase))
+                {
+                    problems.Add(where + "的类型“" + item.Type + "”暂不支持（目前只支持 button）");
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(item.Label)) item.Label = string.IsNullOrWhiteSpace(item.Name) ? where : item.Name;
+
+                // vSpy 的 binding / props 是嵌套节点，先摊平到运行时字段
+                if (item.Binding != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(item.Binding.CanId)) item.CanIdText = item.Binding.CanId;
+                    if (!string.IsNullOrWhiteSpace(item.Binding.Signal)) item.SignalName = item.Binding.Signal;
+                }
+
+                if (item.Props != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(item.Props.Action) &&
+                        !string.Equals(item.Props.Action, "signal", StringComparison.OrdinalIgnoreCase))
+                    {
+                        problems.Add(where + "（" + item.Label + "）的 action“" + item.Props.Action + "”暂不支持（目前只支持 signal）");
+                        continue;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(item.Props.Mode) &&
+                        string.Equals(item.Props.Mode, "toggle", StringComparison.OrdinalIgnoreCase))
+                    {
+                        item.Mode = PanelButtonMode.Toggle;
+                    }
+
+                    if (item.Props.OnValue.HasValue) item.OnValue = item.Props.OnValue.Value;
+                    if (item.Props.OffValue.HasValue) item.OffValue = item.Props.OffValue.Value;
+                }
+
+                uint id;
+                if (!TryParseHex(item.CanIdText, out id))
+                {
+                    problems.Add(where + "（" + item.Label + "）的 binding.can_id 不是有效的十六进制数");
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(item.SignalName))
+                {
+                    problems.Add(where + "（" + item.Label + "）的 binding.signal 为空");
+                    continue;
+                }
+
+                bool extended = item.Extended ?? parsed.Extended ?? (id > 0x7FF);
+                if (extended && id > 0x1FFFFFFF)
+                {
+                    problems.Add(where + "（" + item.Label + "）的扩展帧 ID 超过 0x1FFFFFFF");
+                    continue;
+                }
+
+                if (item.W <= 0) item.W = 120;
+                if (item.H <= 0) item.H = 40;
+
+                item.FrameId = id;
+                item.CanIdText = "0x" + id.ToString(id > 0x7FF ? "X8" : "X3");
+                item.IsExtended = extended;
+                item.ChannelIndex = (uint)((item.Channel ?? parsed.Channel) - 1);
+            }
+        }
+
+        /// <summary>旧的分组布局（items 里直接写帧字节）。</summary>
+        private static void ValidateGroups(PanelConfig parsed, List<string> problems)
+        {
+            if (parsed.Groups == null || parsed.Groups.Count == 0)
+            {
+                problems.Add("配置中既没有 buttons（画布按钮），也没有 groups（分组）");
+                return;
+            }
+
             int itemIndex = 0;
 
             for (int g = 0; g < parsed.Groups.Count; g++)
@@ -185,24 +409,11 @@ namespace CanStudio.Panel
                     item.ChannelIndex = (uint)(channel - 1);
                 }
             }
-
-            if (problems.Count > 0)
-            {
-                error = string.Join(Environment.NewLine, problems.ToArray());
-                return false;
-            }
-
-            config = parsed;
-            return true;
         }
 
         private static bool TryParseHex(string text, out uint value)
         {
-            value = 0;
-            var content = (text ?? string.Empty).Trim();
-            if (content.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) content = content.Substring(2);
-            if (content.Length == 0) return false;
-            return uint.TryParse(content, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value);
+            return SignalDatabaseLoader.TryParseHex(text, out value);
         }
 
         private static bool TryParseBytes(string text, out byte[] bytes, out string error)

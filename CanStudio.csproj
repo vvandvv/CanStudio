@@ -38,6 +38,27 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+    <!-- 画布式（vSpy 风格）面板与信号库示例 -->
+    <Content Include="Templates\panel.canvas.sample.json">
+      <Link>panel.canvas.sample.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Templates\signals.sample.json">
+      <Link>signals.sample.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Templates\GX26.signals.todo.json">
+      <Link>GX26.signals.todo.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Templates\GX26.panel.json">
+      <Link>GX26.panel.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
     <!-- 设备配置样模板：发布到 devices\USBCAN-sample.json，需按实际设备改名/改参数 -->
     <Content Include="Templates\USBCAN-sample.json">
       <Link>devices\USBCAN-sample.json</Link>

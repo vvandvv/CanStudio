@@ -53,6 +53,16 @@ namespace CanStudio
         private DispatcherTimer _flushTimer;
         private string _panelPath;
 
+        // ---- 控制面板（vSpy 风格） ----
+        private PanelConfig _panelConfig;
+        private string _signalPath;
+        private SignalDatabase _signalDb;
+
+        /// <summary>每个报文 ID 一份 8 字节影子数据，多个按钮改同一帧的不同位时互不覆盖。</summary>
+        private readonly Dictionary<uint, byte[]> _panelShadow = new Dictionary<uint, byte[]>();
+        private DispatcherTimer _holdTimer;
+        private PanelItem _holdItem;
+
         // ---- CSV 录制回放 ----
         private readonly List<PlaybackItem> _playbackItems = new List<PlaybackItem>();
         private long[] _playbackCum = new long[0];
@@ -2067,6 +2077,54 @@ namespace CanStudio
             LoadPanelFile(_panelPath);
         }
 
+        private void BtnLoadSignals_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog();
+            dialog.Filter = "信号库 JSON|*.json|所有文件|*.*";
+            if (dialog.ShowDialog(this) != true) return;
+
+            LoadSignalFile(dialog.FileName);
+        }
+
+        private void LoadSignalFile(string path)
+        {
+            SignalDatabase db;
+            string error;
+            if (!SignalDatabaseLoader.TryLoad(path, out db, out error))
+            {
+                Status("信号库无效：" + FirstLine(error));
+                MessageBox.Show(this, error, "信号库无效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _signalDb = db;
+            _signalPath = path;
+            _panelShadow.Clear();
+
+            TxtSignalPath.Text = db.Name + " · " + db.Messages.Count + " 帧 / " + db.SignalCount + " 信号";
+            TxtSignalPath.ToolTip = path;
+
+            var loaded = "已载入信号库：" + db.Name + "（" + db.Messages.Count + " 帧、" + db.SignalCount + " 个信号";
+            if (db.Warnings.Count > 0) loaded += "，另有 " + db.Warnings.Count + " 个信号缺位定义被跳过";
+            Status(loaded + "）");
+
+            // 已有面板时按新信号库重新解析按钮
+            if (!string.IsNullOrEmpty(_panelPath)) LoadPanelFile(_panelPath);
+        }
+
+        private void PanelOption_Changed(object sender, RoutedEventArgs e)
+        {
+            if (ReferenceEquals(sender, ChkSeedFromRx))
+            {
+                // 换了取底方式就丢掉影子数据，下次发送重新取
+                _panelShadow.Clear();
+            }
+            else if (ReferenceEquals(sender, CmbPanelChannel))
+            {
+                StopHoldTimer();
+            }
+        }
+
         private void LoadPanelFile(string path)
         {
             PanelConfig config;
@@ -2078,37 +2136,202 @@ namespace CanStudio
                 return;
             }
 
-            int count = PanelBuilder.Build(PanelHost, config, OnPanelItemClick);
+            int resolved;
+            int unresolved;
+            ResolvePanelSignals(config, out resolved, out unresolved);
 
+            int count = PanelBuilder.Build(PanelHost, config, OnPanelPress, OnPanelRelease);
+
+            _panelConfig = config;
             _panelPath = path;
             BtnReloadPanel.IsEnabled = true;
             TxtPanelPath.Text = Path.GetFileName(path) + " · " + count + " 个按钮";
             TxtPanelPath.ToolTip = path;
-            Status("已载入控制面板：" + Path.GetFileName(path) + "（" + count + " 个按钮）");
+
+            if (!config.IsCanvas)
+            {
+                Status("已载入控制面板：" + Path.GetFileName(path) + "（" + count + " 个按钮）");
+                return;
+            }
+
+            if (_signalDb == null)
+            {
+                Status("面板已载入：" + Path.GetFileName(path) + "（" + count + " 个按钮）· 请先载入信号库，按钮才能发送");
+                return;
+            }
+
+            var text = "已载入面板：" + Path.GetFileName(path) + "（" + count + " 个按钮，可用 " + resolved + " 个";
+            if (unresolved > 0) text += "，未匹配信号 " + unresolved + " 个";
+            Status(text + "）");
         }
 
-        private void OnPanelItemClick(PanelItem item)
+        /// <summary>把面板按钮和信号库对应起来，未匹配的按钮会置灰。</summary>
+        private void ResolvePanelSignals(PanelConfig config, out int resolved, out int unresolved)
+        {
+            resolved = 0;
+            unresolved = 0;
+
+            if (config == null || !config.IsCanvas) return;
+
+            foreach (var item in config.Buttons)
+            {
+                if (item == null) continue;
+
+                MessageDef message = null;
+                SignalDef signal = null;
+                if (_signalDb != null && _signalDb.TryResolve(item.FrameId, item.SignalName, out message, out signal))
+                {
+                    item.TargetMessage = message;
+                    item.TargetSignal = signal;
+                    resolved++;
+                }
+                else
+                {
+                    unresolved++;
+                }
+            }
+        }
+
+        private void OnPanelPress(PanelItem item)
+        {
+            if (item == null) return;
+
+            if (item.Mode == PanelButtonMode.Toggle)
+            {
+                PanelSend(item, item.ToggleOn);
+                return;
+            }
+
+            PanelSend(item, true);
+            if (CmbHoldMode.SelectedIndex == 1) StartHoldTimer(item, HoldIntervalMs);
+        }
+
+        private void OnPanelRelease(PanelItem item)
+        {
+            if (item == null || item.Mode == PanelButtonMode.Toggle) return;
+
+            StopHoldTimer();
+            PanelSend(item, false);
+        }
+
+        private int HoldIntervalMs
+        {
+            get
+            {
+                int value;
+                if (int.TryParse(TxtHoldInterval.Text, out value) && value >= 20 && value <= 5000) return value;
+                return 200;
+            }
+        }
+
+        private void StartHoldTimer(PanelItem item, int intervalMs)
+        {
+            if (_holdTimer == null)
+            {
+                _holdTimer = new DispatcherTimer();
+                _holdTimer.Tick += delegate
+                {
+                    if (_holdItem != null) PanelSend(_holdItem, true);
+                };
+            }
+
+            _holdItem = item;
+            _holdTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(20, intervalMs));
+            _holdTimer.Start();
+        }
+
+        private void StopHoldTimer()
+        {
+            if (_holdTimer != null) _holdTimer.Stop();
+            _holdItem = null;
+        }
+
+        /// <summary>取该报文的影子数据；首次使用时按设置从最新接收帧取底。</summary>
+        private byte[] GetPanelShadow(MessageDef message)
+        {
+            byte[] payload;
+            if (_panelShadow.TryGetValue(message.Id, out payload) && payload != null && payload.Length == message.Dlc)
+            {
+                return payload;
+            }
+
+            payload = new byte[message.Dlc];
+
+            if (ChkSeedFromRx.IsChecked == true)
+            {
+                for (int i = _rxBuffer.Count - 1; i >= 0; i--)
+                {
+                    var frame = _rxBuffer[i];
+                    if (frame.Id != message.Id || frame.Data == null) continue;
+
+                    Array.Copy(frame.Data, payload, Math.Min(message.Dlc, frame.Data.Length));
+                    break;
+                }
+            }
+
+            _panelShadow[message.Id] = payload;
+            return payload;
+        }
+
+        /// <summary>按下 / 松开（或翻转）时向总线发送一帧。</summary>
+        private void PanelSend(PanelItem item, bool on)
         {
             var device = _device;
             if (device == null || !device.IsOpen)
             {
                 Status("请先在上方设备栏点击 Attach 连接设备");
+                StopHoldTimer();
                 return;
             }
 
-            var frame = new CanFrame();
-            frame.Time = DateTime.Now;
-            frame.Channel = item.ChannelIndex;
-            frame.Dir = "TX";
-            frame.Extended = item.IsExtended;
-            frame.Remote = false;
-            frame.Id = item.FrameId;
-            frame.Data = item.Payload;
-            frame.Dlc = item.Payload == null ? 0 : item.Payload.Length;
-
-            if (TransmitFrame(frame, true))
+            // 旧分组格式：固定字节直接发送
+            if (item.TargetSignal == null)
             {
-                Status("已发送 " + item.Label + " · " + PanelBuilder.DescribeFrame(item));
+                if (item.Payload == null) return;
+
+                var legacy = new CanFrame
+                {
+                    Time = DateTime.Now,
+                    Channel = item.ChannelIndex,
+                    Dir = "TX",
+                    Extended = item.IsExtended,
+                    Remote = false,
+                    Id = item.FrameId,
+                    Data = (byte[])item.Payload.Clone(),
+                    Dlc = item.Payload.Length
+                };
+
+                if (TransmitFrame(legacy, true, FrameSource.Manual))
+                {
+                    Status("已发送 " + item.Label + " · " + PanelBuilder.DescribeFrame(item));
+                }
+                return;
+            }
+
+            var signal = item.TargetSignal;
+            var message = item.TargetMessage;
+            double physical = on ? item.OnValue : item.OffValue;
+            long raw = SignalCodec.PhysicalToRaw(signal, physical);
+
+            var payload = GetPanelShadow(message);
+            SignalCodec.Encode(payload, signal, raw);
+
+            var frame = new CanFrame
+            {
+                Time = DateTime.Now,
+                Channel = (uint)CmbPanelChannel.SelectedIndex,
+                Dir = "TX",
+                Extended = item.IsExtended,
+                Remote = false,
+                Id = message.Id,
+                Data = (byte[])payload.Clone(),
+                Dlc = message.Dlc
+            };
+
+            if (TransmitFrame(frame, true, FrameSource.Manual))
+            {
+                Status("面板发送 " + item.Label + " · " + signal.Name + "=" + raw +
+                       "（" + physical.ToString("0.###") + "）· " + message.IdText + " " + SignalCodec.ToHexText(payload));
             }
         }
 

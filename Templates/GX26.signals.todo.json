@@ -1,0 +1,136 @@
+{
+  "//": "GX26 面板信号库（待补全）：位定义请按《D760 GX中控屏通讯协议》填写 byte / bit，未填的信号对应按钮会置灰",
+  "name": "GX26 信号库（待补全）",
+  "messages": [
+    {
+      "id": "0x18FF61D0",
+      "name": "Can_button",
+      "dlc": 8,
+      "cycle_ms": 200,
+      "signals": [
+        {
+          "name": "ICSwt_MenuUp",
+          "byte": 3,
+          "bit": 4,
+          "length": 3,
+          "values": { "0": "Off", "1": "On0-短按", "2": "On1-长按", "3": "Error", "4": "不可用" },
+          "note": "仪表菜单键-上翻 byte3 bit4-6"
+        },
+        {
+          "name": "ICSwt_MenuDown",
+          "byte": 3,
+          "bit": 1,
+          "length": 3,
+          "values": { "0": "Off", "1": "On0-短按", "2": "On1-长按", "3": "Error", "4": "不可用" },
+          "note": "仪表菜单键-下翻 byte3 bit1-3"
+        },
+        {
+          "name": "ICSwt_MenuCfm",
+          "byte": 4,
+          "bit": 1,
+          "length": 3,
+          "values": { "0": "Off", "1": "On0-短按", "2": "On1-长按", "3": "Error", "4": "不可用" },
+          "note": "仪表菜单键-确认 byte4 bit1-3"
+        },
+        {
+          "name": "ICSwt_MenuLeft",
+          "length": 3,
+          "values": { "0": "Off", "1": "On0-短按", "2": "On1-长按", "3": "Error", "4": "不可用" },
+          "note": "待补：按协议填 byte / bit（可能是“菜单”或“回退”键）"
+        },
+        {
+          "name": "ICSwt_MenuRight",
+          "length": 3,
+          "values": { "0": "Off", "1": "On0-短按", "2": "On1-长按", "3": "Error", "4": "不可用" },
+          "note": "待补：按协议填 byte / bit（可能是“菜单”或“回退”键）"
+        },
+        {
+          "name": "Music_OnPause",
+          "length": 2,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：播放/暂停"
+        },
+        {
+          "name": "Music_SrUp_Next",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：曲目+"
+        },
+        {
+          "name": "Music_SrDwn_Last",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：曲目-"
+        },
+        {
+          "name": "Muisc_VolUp_Plus",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：音量+（原文拼写 Muisc）"
+        },
+        {
+          "name": "Muisc_VolDwn_Minus",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：音量-"
+        },
+        {
+          "name": "BluePhn_HangUp_Mute",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：挂断/静音"
+        },
+        {
+          "name": "BluePhn_Answer_IntelligentVoice",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：接听/语音"
+        },
+        {
+          "name": "Music_SrSel",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：SRC 切换"
+        }
+      ]
+    },
+    {
+      "id": "0x18FF63D4",
+      "name": "Can_sleeper_button",
+      "dlc": 8,
+      "cycle_ms": 200,
+      "signals": [
+        {
+          "name": "Songs_add",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：卧铺曲目+"
+        },
+        {
+          "name": "Songs_minus",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：卧铺曲目-"
+        },
+        {
+          "name": "Volume_add",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：卧铺音量+"
+        },
+        {
+          "name": "Volume_minus",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：卧铺音量-"
+        },
+        {
+          "name": "Entertainment_Interface_SRC_Select",
+          "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" },
+          "note": "待补：卧铺 SRC"
+        }
+      ]
+    }
+  ]
+}

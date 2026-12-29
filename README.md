@@ -79,7 +79,7 @@ app\
 ├─ Microsoft.VC90.CRT\              VC2008 运行库（私有部署，必需）
 ├─ Microsoft.VC90.MFC\
 ├─ panel.sample.json                控制面板示例
-└─ devices\USBCAN-sample.json       设备配置示例（必须复制改名/改参数后才能用，见 5.4）
+└─ devices\USBCAN-sample.json       设备配置示例（必须复制改名/改参数后才能用，见 5.5）
 ```
 
 ### 方式 B：自包含发布（目标机免装运行时）
@@ -94,7 +94,7 @@ dotnet publish -c Release -r win-x86 --self-contained true -o app
 
 ## 4. 快速上手
 
-> **首次运行前请先准备设备配置**：把 `app\devices\USBCAN-sample.json` 复制一份并改名成你的设备名（如 `USBCAN-II.json`），按实际硬件改 `type / index / bitrate`；不改的话程序会按默认 500 kbps 新建一份配置，可能连不上/收不到报文（详见第 5.4 节）。
+> **首次运行前请先准备设备配置**：把 `app\devices\USBCAN-sample.json` 复制一份并改名成你的设备名（如 `USBCAN-II.json`），按实际硬件改 `type / index / bitrate`；不改的话程序会按默认 500 kbps 新建一份配置，可能连不上/收不到报文（详见第 5.5 节）。
 
 1. 顶部选择设备（`USBCAN-II`）→ 点 **Attach**，通道速率按需选（默认 500 kbps / 正常模式）；
 2. 左侧三个页签互斥，同一时刻只有一页在向总线发送：
@@ -170,7 +170,73 @@ dt_ms,ch,id,ext,rtr,dlc,data
 }
 ```
 
-### 5.4 设备配置 `devices\<设备名>.json`
+### 5.4 控制面板 `panel.json` 与信号库 `signals.json`
+
+“控制面板”页支持两种面板格式，载入时自动识别：
+
+**A. 画布式（vSpy 风格，推荐）**：根节点有 `buttons` 数组，按绝对坐标摆放。
+
+```json
+{
+  "panel": "GX26面板",
+  "grid": { "snap": true, "show": true, "step": 20 },
+  "buttons": [
+    {
+      "name": "MenuUp", "label": "菜单上", "type": "button",
+      "x": 10, "y": 10, "w": 120, "h": 40,
+      "binding": { "can_id": "0x18FF61D0", "signal": "ICSwt_MenuUp" },
+      "props": { "mode": "hold", "action": "signal", "on_value": 1.0, "off_value": 0.0 }
+    }
+  ]
+}
+```
+
+- `x / y / w / h`：画布坐标（像素），`grid.step` 是背景网格间距；
+- `binding.can_id`：报文 ID（十六进制，可带 `0x`），大于 0x7FF 自动按扩展帧；
+- `binding.signal`：信号名，必须在信号库里能找到，否则该按钮置灰；
+- `props.mode`：`hold` = 按下写 `on_value`、松开写 `off_value`；`toggle` = 点一下翻转；
+- 面板只描述“按哪个键、改哪个信号”，**具体改哪几个位由信号库决定**。
+
+**B. 分组式（旧格式）**：根节点有 `groups`，按钮里直接写 `id` + `data` 字节，见 `panel.sample.json`。
+
+**信号库 `signals.json`** —— 就是“把协议文档当 DBC 用”的那一层：
+
+```json
+{
+  "name": "GX26 信号库",
+  "messages": [
+    {
+      "id": "0x18FF61D0", "name": "Can_button", "dlc": 8, "cycle_ms": 200,
+      "signals": [
+        { "name": "ICSwt_MenuUp", "byte": 3, "bit": 4, "length": 3,
+          "values": { "0": "Off", "1": "短按", "2": "长按" } }
+      ]
+    }
+  ]
+}
+```
+
+字段说明：
+
+| 字段 | 含义 |
+|---|---|
+| `byte` + `bit` | 按协议文档习惯填写：`byte` 从 1 开始，`bit` 从 1 开始（bit1 = 该字节最低位），程序自动换算成 DBC 位编号 |
+| `start_bit` | 也可以直接写 DBC 位编号（替代 `byte`+`bit`） |
+| `length` | 信号位宽 |
+| `byte_order` | `intel`（默认，小端）或 `motorola`（大端，`start_bit` 为最高位） |
+| `factor` / `offset` | 物理值 = 原始值 × factor + offset，面板里的 `on_value` 按物理值给 |
+| `values` | 原始值到文字的对照，仅用于提示 |
+
+行为约定：
+
+- 每个报文 ID 在内存里维护一份 8 字节“影子”数据，多个按钮改同一帧的不同位互不覆盖；
+- 工具栏勾选“以最新接收帧为底”时，首次发送前会取该 ID 最近一帧接收数据做底，避免把其它字节清零；
+- 工具栏“按住方式”：**单次** = 按下发一帧、松开发一帧；**周期重发** = 按住期间按“周期 ms”连发，松开停止并发一帧 `off`（模拟真实按键报文的 200ms 周期）；
+- 未在信号库里找到的信号，按钮显示为灰色不可点，状态栏会提示可用 / 未匹配数量。
+
+`samples`：`app\panel.canvas.sample.json` + `app\signals.sample.json`（小样例，位定义仅示意）；`app\GX26.panel.json` + `app\GX26.signals.todo.json` 是实际 GX26 面板，信号库中未填位定义的信号需要按协议补齐。
+
+### 5.5 设备配置 `devices\<设备名>.json`
 
 程序按“**设备名 = 文件名**”读取设备配置：Attach 时用检测到的设备名去找 `devices\<设备名>.json`；文件不存在就按默认值新建一份并写盘（例如本机设备叫 `USBCAN-II`，对应 `devices\USBCAN-II.json`）。
 
