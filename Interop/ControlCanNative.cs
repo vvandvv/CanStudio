@@ -93,5 +93,42 @@ namespace CanStudio.Interop
         /// <summary>枚举当前连接在系统上的设备，返回设备数量并填充数组。</summary>
         [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
         public static extern uint VCI_FindUsbDevice([Out] VciBoardInfo[] info);
+
+        /// <summary>读取板卡信息（硬件/固件/驱动/接口库版本、SN、硬件型号、通道数）。</summary>
+        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
+        public static extern uint VCI_ReadBoardInfo(uint deviceType, uint deviceIndex, ref VciBoardInfo info);
+
+        /// <summary>读取指定通道的 CAN 控制器状态寄存器组（SJA1000 兼容）。</summary>
+        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
+        public static extern uint VCI_ReadCANStatus(uint deviceType, uint deviceIndex, uint canIndex, ref VciCanStatus status);
+
+        /// <summary>读取最近一次总线错误信息（错误码、消极错误数据、仲裁丢失位）。</summary>
+        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
+        public static extern uint VCI_ReadErrInfo(uint deviceType, uint deviceIndex, uint canIndex, ref VciErrInfo errorInfo);
+    }
+
+    /// <summary>CAN 控制器状态（对应 VCI_CAN_STATUS，SJA1000 寄存器快照）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct VciCanStatus
+    {
+        public byte ErrInterrupt;   // 错误中断标志
+        public byte RegMode;        // 模式寄存器 MOD
+        public byte RegStatus;      // 状态寄存器 SR
+        public byte RegALCapture;   // 仲裁丢失捕获 ALC
+        public byte RegECCapture;   // 错误代码捕获 ECC
+        public byte RegEWLimit;     // 错误警告限 EWL
+        public byte RegRECounter;   // 接收错误计数器 RXERR
+        public byte RegTECounter;   // 发送错误计数器 TXERR
+        public uint Reserved;
+    }
+
+    /// <summary>总线错误详细信息（对应 VCI_ERR_INFO）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct VciErrInfo
+    {
+        public uint ErrCode;                        // 错误码
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)]
+        public byte[] PassiveErrData;               // 消极错误数据
+        public byte ArLostErrData;                  // 仲裁丢失位置
     }
 }

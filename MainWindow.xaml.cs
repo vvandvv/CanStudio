@@ -268,6 +268,7 @@ namespace CanStudio
 
             AddSendGroup();
             RefreshChannelCombos();
+            InitDiagnostics();
 
             _expectTimer = new DispatcherTimer();
             _expectTimer.Interval = TimeSpan.FromMilliseconds(100);
@@ -1480,8 +1481,8 @@ namespace CanStudio
 
             TxtRxIdFilter.Foreground = new SolidColorBrush(Color.FromRgb(0x11, 0x18, 0x27));
             TxtRxIdFilter.ToolTip = filter.RuleCount == 0
-                ? "未设置条件。逗号=或，X=通配一位，a~b=范围。"
-                : filter.RuleCount + " 条规则，点“启用”后生效";
+                ? "电脑端软件过滤（不影响硬件滤波）：ID 按报文原值直接写十六进制，右对齐，0x 可省略。逗号=或，X=通配一位，a~b=范围。"
+                : "软件过滤：" + filter.RuleCount + " 条规则，点“启用”后生效";
         }
 
         /// <summary>一个按钮切换过滤的启用/停用。</summary>

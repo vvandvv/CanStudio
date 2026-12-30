@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Media;
 using CanStudio.Interop;
@@ -29,6 +30,13 @@ namespace CanStudio.Can
         private double _cycleMs;
 
         public DateTime Time { get; set; }
+
+        /// <summary>设备硬件时间戳（驱动置 TimeFlag=1 时有效），单位 0.1ms，从设备上电起计时。</summary>
+        public uint HwTick { get; set; }
+
+        /// <summary>本帧是否带有效硬件时间戳；false 时界面退回 PC 接收时间。</summary>
+        public bool HasHwTime { get; set; }
+
         public uint Channel { get; set; }
         public string Dir { get; set; }
         public bool Extended { get; set; }
@@ -104,7 +112,13 @@ namespace CanStudio.Can
 
         public string TimeText
         {
-            get { return Time.ToString("HH:mm:ss.fff"); }
+            // 硬件时标是 0.1ms 计数，除以 10000 得到秒（保留 4 位小数）；无硬件时标才用 PC 时间
+            get
+            {
+                return HasHwTime
+                    ? (HwTick / 10000.0).ToString("0.0000", CultureInfo.InvariantCulture)
+                    : Time.ToString("HH:mm:ss.fff");
+            }
         }
 
         public string IdText
@@ -169,8 +183,20 @@ namespace CanStudio.Can
         {
             if (frame == null) return;
 
-            CycleMs = Math.Max(0, (frame.Time - Time).TotalMilliseconds);
+            if (HasHwTime && frame.HasHwTime)
+            {
+                // 硬件 tick 为 uint，unchecked 相减可正确处理约 4.97 天的计数回绕；1 tick = 0.1ms
+                uint tickDelta = unchecked(frame.HwTick - HwTick);
+                CycleMs = tickDelta / 10.0;
+            }
+            else
+            {
+                CycleMs = Math.Max(0, (frame.Time - Time).TotalMilliseconds);
+            }
+
             Time = frame.Time;
+            HwTick = frame.HwTick;
+            HasHwTime = frame.HasHwTime;
             Data = frame.Data;
             Dlc = frame.Dlc;
             Source = frame.Source;
@@ -186,6 +212,8 @@ namespace CanStudio.Can
             return new CanFrame
             {
                 Time = Time,
+                HwTick = HwTick,
+                HasHwTime = HasHwTime,
                 Channel = Channel,
                 Dir = Dir,
                 Extended = Extended,

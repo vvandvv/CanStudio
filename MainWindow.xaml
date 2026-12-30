@@ -47,7 +47,7 @@
       </StackPanel>
     </Border>
 
-    <TabControl Margin="10" Padding="0">
+    <TabControl Margin="10" Padding="0" SelectionChanged="MainTab_SelectionChanged">
 
       <!-- ================= 收发 ================= -->
       <TabItem Header="收发">
@@ -265,7 +265,7 @@
                 <TextBox Grid.Column="8" x:Name="TxtRxIdFilter" FontFamily="Consolas" MinWidth="220"
                          VerticalContentAlignment="Center"
                          TextChanged="TxtRxIdFilter_TextChanged"
-                         ToolTip="逗号=或；X / * / ? 通配一位十六进制；a~b 范围。示例：0XXXXXXX,18XX80XX,05111111~05333333"/>
+                         ToolTip="电脑端软件过滤：报文已由适配器接收，再在 PC 上按规则筛选，不改变设备硬件滤波。ID 直接写报文里的十六进制值（右对齐，0x 可省略）。逗号=或；X / * / ? 通配一位；a~b 范围。示例：0x1CXXXXXX~0x1DXXXXXX,0x1EXXXXXX"/>
                 <Button Grid.Column="9" x:Name="BtnFilterToggle" Content="启用" Width="56" Margin="6,0,0,0"
                         Click="BtnFilterToggle_Click"
                         ToolTip="启用后按条件过滤列表；再点一次停用，恢复显示全部"/>
@@ -311,7 +311,7 @@
                           VirtualizingPanel.IsVirtualizing="True"
                           VirtualizingPanel.VirtualizationMode="Recycling">
                   <DataGrid.Columns>
-                    <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" Width="104"/>
+                    <DataGridTextColumn Header="设备时间(s)" Binding="{Binding TimeText}" Width="104"/>
                     <DataGridTextColumn Header="通道" Binding="{Binding ChannelText}" Width="58"/>
                     <DataGridTextColumn Header="方向" Binding="{Binding Dir}" Width="52"/>
                     <DataGridTemplateColumn Header="来源" Width="54">
@@ -361,7 +361,7 @@
                               VirtualizingPanel.IsVirtualizing="True"
                               VirtualizingPanel.VirtualizationMode="Recycling">
                       <DataGrid.Columns>
-                        <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" Width="104"/>
+                        <DataGridTextColumn Header="设备时间(s)" Binding="{Binding TimeText}" Width="104"/>
                         <DataGridTextColumn Header="通道" Binding="{Binding ChannelText}" Width="58"/>
                         <DataGridTextColumn Header="方向" Binding="{Binding Dir}" Width="52"/>
                         <DataGridTemplateColumn Header="来源" Width="54">
@@ -541,6 +541,130 @@
         </Grid>
       </TabItem>
 
+      <!-- ================= 分析仪诊断 ================= -->
+      <TabItem Header="分析仪诊断">
+        <Grid Margin="14">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="420"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+
+          <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <Border Background="#FFFFFFFF" BorderBrush="#FFDDE3EA" BorderThickness="1"
+                      CornerRadius="6" Padding="14" Margin="0,0,0,10">
+                <StackPanel>
+                  <TextBlock Text="板卡信息" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <Button x:Name="BtnDiagBoard" Content="读取设备信息" Width="112" Click="BtnDiagBoard_Click"/>
+                    <TextBlock x:Name="TxtDiagBoardHint" Foreground="#FF6B7280" VerticalAlignment="Center"
+                               Margin="10,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="230"/>
+                  </StackPanel>
+                  <TextBlock x:Name="TxtDiagBoard" FontFamily="Consolas" TextWrapping="Wrap"
+                             LineHeight="20" Foreground="#FF374151" Text="（未读取）"/>
+                </StackPanel>
+              </Border>
+
+              <Border Background="#FFFFFFFF" BorderBrush="#FFDDE3EA" BorderThickness="1"
+                      CornerRadius="6" Padding="14">
+                <StackPanel>
+                  <TextBlock Text="CAN 控制器状态" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="通道" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="CmbDiagChannel" Width="120"/>
+                    <CheckBox x:Name="ChkDiagAuto" Content="每秒自动刷新" Margin="12,0,0,0"
+                              VerticalAlignment="Center" Checked="ChkDiagAuto_Changed" Unchecked="ChkDiagAuto_Changed"/>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <Button x:Name="BtnDiagStatus" Content="刷新状态" Width="96" Click="BtnDiagStatus_Click"/>
+                    <Button x:Name="BtnDiagErr" Content="读取错误信息" Width="112" Margin="8,0,0,0" Click="BtnDiagErr_Click"/>
+                  </StackPanel>
+
+                  <TextBlock x:Name="TxtDiagStatus" FontFamily="Consolas" TextWrapping="Wrap"
+                             LineHeight="20" Foreground="#FF374151" Text="（未读取）"/>
+
+                  <TextBlock TextWrapping="Wrap" Foreground="#FF6B7280" Margin="0,10,0,0" LineHeight="19"
+                             Text="REC/TEC 为 SJA1000 收发错误计数器：正常收发时保持低位，达到 128 进入错误被动，255 触发总线关闭。ECC 为错误代码捕获，非 0 表示最近一次总线错误类型。"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Grid Grid.Column="1" Margin="12,0,0,0">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA" BorderThickness="1"
+                    CornerRadius="6" Padding="14">
+              <StackPanel>
+                <TextBlock Text="单通道环回自测" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                  <TextBlock Text="通道" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <ComboBox x:Name="CmbDiagLoopChannel" Width="88"/>
+                  <TextBlock Text="测试波特率" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                  <ComboBox x:Name="CmbDiagLoopBaud" Width="120"/>
+                  <ComboBox x:Name="CmbDiagLoopMode" Width="106" SelectedIndex="0" Margin="12,0,0,0">
+                    <ComboBoxItem Content="内部环回"/>
+                    <ComboBoxItem Content="外部环回"/>
+                  </ComboBox>
+                  <Button x:Name="BtnDiagLoop" Content="开始测试" Width="96" Margin="12,0,0,0"
+                          Click="BtnDiagLoop_Click"/>
+                </StackPanel>
+
+                <TextBlock x:Name="TxtDiagLoop" TextWrapping="Wrap" LineHeight="20"
+                           Foreground="#FF374151" Text="（未测试）"/>
+
+                <TextBlock TextWrapping="Wrap" Foreground="#FF6B7280" Margin="0,8,0,0" LineHeight="19"
+                           Text="内部环回：控制器芯片内部自发自收，不依赖外部接线与 ACK，没插线也会通过，只证明控制器与 USB 通路正常。外部环回：正常模式发 5 帧、每帧监听 200 ms 统计是否收回，未接线或总线上无回显节点会失败（TEC 会因无 ACK 增长）。测试期间该通道不收发总线报文。"/>
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Row="1" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA" BorderThickness="1"
+                    CornerRadius="6" Padding="14" Margin="0,10,0,0">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                  <TextBlock Text="波特率侦测" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="通道" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="CmbDiagDetectChannel" Width="88"/>
+                    <TextBlock Text="每档监听" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <TextBox x:Name="TxtDiagListen" Text="300" Width="64" FontFamily="Consolas"/>
+                    <TextBlock Text="ms" VerticalAlignment="Center" Margin="4,0,12,0"/>
+                    <Button x:Name="BtnDiagDetect" Content="开始侦测" Width="96" Click="BtnDiagDetect_Click"/>
+                    <Button x:Name="BtnDiagStop" Content="停止" Width="72" Margin="8,0,0,0"
+                            IsEnabled="False" Click="BtnDiagStop_Click"/>
+                  </StackPanel>
+                </StackPanel>
+
+                <TextBlock DockPanel.Dock="Bottom" x:Name="TxtDiagDetect" TextWrapping="Wrap"
+                           LineHeight="20" Margin="0,8,0,0" Foreground="#FF374151"
+                           Text="说明：逐个档位监听一小段时间，统计收到的帧数与错误寄存器。总线上必须有其他节点在以目标波特率持续发帧，否则任何档位都收不到帧。"/>
+
+                <DataGrid x:Name="DgDiagBaud" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" CanUserDeleteRows="False"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          RowHeight="22" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA"
+                          AlternatingRowBackground="#FFFBFCFD" Margin="0,4,0,0">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="波特率" Binding="{Binding BaudName}" Width="120"/>
+                    <DataGridTextColumn Header="收到帧数" Binding="{Binding FramesText}" Width="90"/>
+                    <DataGridTextColumn Header="REC" Binding="{Binding RecText}" Width="60"/>
+                    <DataGridTextColumn Header="TEC" Binding="{Binding TecText}" Width="60"/>
+                    <DataGridTextColumn Header="ECC" Binding="{Binding EccText}" Width="60"/>
+                    <DataGridTextColumn Header="判定" Binding="{Binding Verdict}" Width="*"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </TabItem>
+
       <!-- ================= 关于 ================= -->
       <TabItem Header="关于">
         <ScrollViewer Margin="18" VerticalScrollBarVisibility="Auto">
@@ -559,6 +683,14 @@
             <TextBlock Text="设备配置" FontWeight="SemiBold" Margin="0,16,0,6"/>
             <TextBlock TextWrapping="Wrap" LineHeight="23" Foreground="#FF4B5563"
                        Text="首次选择某个设备时会在 devices 目录下生成“设备名.json”，其中保存设备类型、索引、各通道的波特率/模式/硬件滤波。修改后点“重新扫描”再选择设备即可生效。"/>
+
+            <TextBlock Text="两层过滤与 ID 对齐" FontWeight="SemiBold" Margin="0,16,0,6"/>
+            <TextBlock TextWrapping="Wrap" LineHeight="23" Foreground="#FF4B5563"
+                       Text="工具栏“ID 过滤”是电脑端软件过滤，也是日常推荐用法：适配器先收全部报文，再在 PC 上按通配/范围/多规则筛选，ID 按报文原值直接写（右对齐，如 0x1CXXXXXX~0x1DXXXXXX）。它能表达跨段通配等复杂规则；硬件验收滤波只能表达“共同前缀 + 连续忽略位”。"/>
+            <TextBlock TextWrapping="Wrap" LineHeight="23" Foreground="#FF4B5563" Margin="0,6,0,0"
+                       Text="devices JSON 中的 filterEnabled / accCode / accMask 是适配器硬件验收滤波，在 CAN 控制器层直接丢帧，可降低高总线负载时的 USB 与 CPU 占用。不用时保持 filterEnabled=false、accMask=FFFFFFFF（全部接收）。"/>
+            <TextBlock TextWrapping="Wrap" LineHeight="23" Foreground="#FF4B5563" Margin="0,6,0,0"
+                       Text="硬件寄存器为 SJA1000 左对齐：标准帧 ID 左移 21 位、扩展帧 ID 左移 3 位后填入 accCode；accMask 某位为 1 表示忽略该位（不比较），为 0 才参与比较。例：标准帧精确匹配 0x123 → accCode=24600000、accMask=001FFFFF；扩展帧精确匹配 0x1E123456 → accCode=F091A2B0、accMask=00000007。"/>
 
             <TextBlock Text="编译" FontWeight="SemiBold" Margin="0,16,0,6"/>
             <TextBlock TextWrapping="Wrap" LineHeight="23" Foreground="#FF4B5563" FontFamily="Consolas"

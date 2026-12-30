@@ -53,6 +53,13 @@ namespace CanStudio.Can
             return ControlCanNative.VCI_StartCAN(DevType, DevIndex, index) == ControlCanNative.StatusOk;
         }
 
+        /// <summary>停止某通道的托管接收循环（诊断页重配通道前调用，避免两个线程同时 VCI_Receive）。</summary>
+        public void StopReceiveLoop(uint index)
+        {
+            CanChannel channel;
+            if (_channels.TryGetValue(index, out channel)) channel.Stop();
+        }
+
         public int Transmit(uint index, VciCanObj[] frames, int count)
         {
             if (frames == null || count <= 0) return 0;
@@ -158,6 +165,12 @@ namespace CanStudio.Can
 
             var frame = new CanFrame();
             frame.Time = DateTime.Now;
+            // 驱动在 TimeFlag=1 时给出设备硬件时标（0.1ms，上电起计时）；优先用它做列表时间与周期
+            if (obj.TimeFlag != 0)
+            {
+                frame.HasHwTime = true;
+                frame.HwTick = obj.TimeStamp;
+            }
             frame.Channel = Index;
             frame.Dir = "RX";
             frame.Extended = obj.ExternFlag == 1;
