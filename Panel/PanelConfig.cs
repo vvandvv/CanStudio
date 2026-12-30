@@ -45,14 +45,24 @@ namespace CanStudio.Panel
         /// <summary>绝对坐标画布按钮；非空时按画布渲染，忽略 groups。</summary>
         public List<PanelItem> Buttons { get; set; }
 
+        /// <summary>分页按钮（vs3 的多个 Dialog）；非空时按页签渲染，忽略 buttons / groups。</summary>
+        public List<PanelPage> Pages { get; set; }
+
         /// <summary>分组式布局（兼容旧配置）。</summary>
         public List<PanelGroup> Groups { get; set; } = new List<PanelGroup>();
+
+        /// <summary>是否有分页内容。</summary>
+        [JsonIgnore]
+        public bool HasPages
+        {
+            get { return Pages != null && Pages.Count > 0; }
+        }
 
         /// <summary>是否画布（绝对坐标）模式。</summary>
         [JsonIgnore]
         public bool IsCanvas
         {
-            get { return Buttons != null && Buttons.Count > 0; }
+            get { return HasPages || (Buttons != null && Buttons.Count > 0); }
         }
     }
 
@@ -65,6 +75,14 @@ namespace CanStudio.Panel
         public int Columns { get; set; } = 3;
 
         public List<PanelItem> Items { get; set; } = new List<PanelItem>();
+    }
+
+    /// <summary>面板的一页（vs3 的一个 Dialog），页内按钮用绝对坐标排布。</summary>
+    public sealed class PanelPage
+    {
+        public string Name { get; set; }
+
+        public List<PanelItem> Buttons { get; set; } = new List<PanelItem>();
     }
 
     /// <summary>按钮绑定的报文与信号（vSpy 的 binding 节点）。</summary>
@@ -232,7 +250,25 @@ namespace CanStudio.Panel
 
             var problems = new List<string>();
 
-            if (parsed.Buttons != null && parsed.Buttons.Count > 0)
+            if (parsed.Pages != null && parsed.Pages.Count > 0)
+            {
+                // 分页面板：逐页校验，同时把所有按钮摊平到 Buttons，复用人手一份的信号解析与周期逻辑
+                parsed.Buttons = new List<PanelItem>();
+
+                for (int p = 0; p < parsed.Pages.Count; p++)
+                {
+                    var page = parsed.Pages[p];
+                    if (page == null) { problems.Add("第 " + (p + 1) + " 页为空"); continue; }
+                    if (string.IsNullOrWhiteSpace(page.Name)) page.Name = "页面 " + (p + 1);
+                    if (page.Buttons == null) page.Buttons = new List<PanelItem>();
+
+                    ValidateButtonList(parsed, page.Buttons, "第 " + (p + 1) + " 页（" + page.Name + "）", problems);
+                    parsed.Buttons.AddRange(page.Buttons);
+                }
+
+                if (parsed.Buttons.Count == 0) problems.Add("分页面板里没有任何按钮");
+            }
+            else if (parsed.Buttons != null && parsed.Buttons.Count > 0)
             {
                 ValidateCanvas(parsed, problems);
             }
@@ -258,10 +294,16 @@ namespace CanStudio.Panel
         /// <summary>画布模式（vSpy 风格 buttons 数组）。</summary>
         private static void ValidateCanvas(PanelConfig parsed, List<string> problems)
         {
-            for (int i = 0; i < parsed.Buttons.Count; i++)
+            ValidateButtonList(parsed, parsed.Buttons, string.Empty, problems);
+        }
+
+        /// <summary>校验一组绝对坐标按钮（画布或分页共用）。</summary>
+        private static void ValidateButtonList(PanelConfig parsed, List<PanelItem> buttons, string prefix, List<string> problems)
+        {
+            for (int i = 0; i < buttons.Count; i++)
             {
-                var item = parsed.Buttons[i];
-                string where = "第 " + (i + 1) + " 个按钮";
+                var item = buttons[i];
+                string where = prefix + "第 " + (i + 1) + " 个按钮";
 
                 if (item == null) { problems.Add(where + "为空"); continue; }
 
@@ -273,6 +315,41 @@ namespace CanStudio.Panel
                 }
 
                 if (string.IsNullOrWhiteSpace(item.Label)) item.Label = string.IsNullOrWhiteSpace(item.Name) ? where : item.Name;
+
+                // 旧式固定字节按钮：只给 id + data（vs3 的 TxButton 就生成这种）
+                if (string.IsNullOrWhiteSpace(item.CanIdText) && !string.IsNullOrWhiteSpace(item.Id))
+                {
+                    uint legacyId;
+                    if (!TryParseHex(item.Id, out legacyId))
+                    {
+                        problems.Add(where + "（" + item.Label + "）的 id 不是有效的十六进制数");
+                        continue;
+                    }
+
+                    byte[] legacyPayload;
+                    string legacyError;
+                    if (!TryParseBytes(item.Data, out legacyPayload, out legacyError))
+                    {
+                        problems.Add(where + "（" + item.Label + "）的 data " + legacyError);
+                        continue;
+                    }
+
+                    bool legacyExtended = item.Extended ?? parsed.Extended ?? (legacyId > 0x7FF);
+                    if (legacyExtended && legacyId > 0x1FFFFFFF)
+                    {
+                        problems.Add(where + "（" + item.Label + "）的扩展帧 ID 超过 0x1FFFFFFF");
+                        continue;
+                    }
+
+                    if (item.W <= 0) item.W = 120;
+                    if (item.H <= 0) item.H = 40;
+
+                    item.FrameId = legacyId;
+                    item.Payload = legacyPayload;
+                    item.IsExtended = legacyExtended;
+                    item.ChannelIndex = (uint)((item.Channel ?? parsed.Channel) - 1);
+                    continue;
+                }
 
                 // vSpy 的 binding / props 是嵌套节点，先摊平到运行时字段
                 if (item.Binding != null)

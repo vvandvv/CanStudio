@@ -16,13 +16,17 @@ namespace CanStudio.Panel
         private static readonly Brush CardBorder = new SolidColorBrush(Color.FromRgb(0xDD, 0xE3, 0xEA));
         private static readonly Brush HintForeground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80));
 
-        private static readonly Brush HoldBackground = new SolidColorBrush(Color.FromRgb(0xEF, 0xF6, 0xFF));
-        private static readonly Brush HoldBorder = new SolidColorBrush(Color.FromRgb(0x93, 0xC5, 0xFD));
-        private static readonly Brush HoldForeground = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8));
+        private static readonly Brush IdleBackground = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF));
+        private static readonly Brush IdleBorder = new SolidColorBrush(Color.FromRgb(0xDD, 0xE3, 0xEA));
+        private static readonly Brush IdleForeground = new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x37));
 
-        private static readonly Brush ToggleOnBackground = new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB));
-        private static readonly Brush ToggleOnBorder = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8));
-        private static readonly Brush ToggleOnForeground = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF));
+        private static readonly Brush SingleOnBackground = new SolidColorBrush(Color.FromRgb(0xE8, 0xF8, 0xEE));
+        private static readonly Brush SingleOnBorder = new SolidColorBrush(Color.FromRgb(0x86, 0xEF, 0xAC));
+        private static readonly Brush SingleOnForeground = new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D));
+
+        private static readonly Brush CycleOnBackground = new SolidColorBrush(Color.FromRgb(0xDB, 0xEA, 0xFE));
+        private static readonly Brush CycleOnBorder = new SolidColorBrush(Color.FromRgb(0x60, 0xA5, 0xFA));
+        private static readonly Brush CycleOnForeground = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8));
 
         private static readonly Brush DisabledBackground = new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6));
         private static readonly Brush DisabledBorder = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB));
@@ -31,11 +35,11 @@ namespace CanStudio.Panel
         /// <summary>生成面板，返回按钮数量。</summary>
         /// <param name="host">承载面板的容器。</param>
         /// <param name="config">面板配置。</param>
-        /// <param name="onPress">按下（hold）或点击（toggle / 旧格式）。</param>
-        /// <param name="onRelease">松开（hold）。</param>
-        /// <param name="map">可选：记录每个按钮对应的控件，供外部刷新“当前值”显示。</param>
-        public static int Build(StackPanel host, PanelConfig config, Action<PanelItem> onPress, Action<PanelItem> onRelease,
-            Dictionary<PanelItem, Button> map = null)
+        /// <param name="onClick">点击按钮（信号按钮或固定帧按钮）。</param>
+        /// <param name="map">可选：记录每个按钮对应的控件，供外部刷新按钮状态。</param>
+        /// <param name="onPageChanged">可选：切换分页面板的页签时通知当前页序号。</param>
+        public static int Build(StackPanel host, PanelConfig config, Action<PanelItem> onClick,
+            Dictionary<PanelItem, Button> map = null, Action<int> onPageChanged = null)
         {
             host.Children.Clear();
 
@@ -45,9 +49,11 @@ namespace CanStudio.Panel
                 return 0;
             }
 
-            int total = config.IsCanvas
-                ? BuildCanvas(host, config, onPress, onRelease, map)
-                : BuildGroups(host, config, onPress, map);
+            int total = config.HasPages
+                ? BuildPages(host, config, onClick, map, onPageChanged)
+                : config.IsCanvas
+                    ? BuildCanvas(host, config, onClick, map)
+                    : BuildGroups(host, config, onClick, map);
 
             if (total == 0)
             {
@@ -57,22 +63,41 @@ namespace CanStudio.Panel
             return total;
         }
 
-        /// <summary>刷新按钮的当前值显示：值不等于 off_value 时高亮并在文字后带上数值。</summary>
-        public static void ShowValue(Button button, PanelItem item, double value)
+        /// <summary>按钮的三种显示状态：空闲可点、单次发送中（淡绿）、周期发送中（淡蓝）。</summary>
+        public enum PanelButtonState
+        {
+            Idle,
+            SingleRunning,
+            CycleRunning
+        }
+
+        /// <summary>按发送状态刷新按钮配色；单次发送中禁止再点。</summary>
+        public static void ApplyState(Button button, PanelItem item, PanelButtonState state)
         {
             if (button == null || item == null) return;
 
-            bool active = Math.Abs(value - item.OffValue) > 1e-9;
+            button.IsEnabled = state != PanelButtonState.SingleRunning;
 
-            if (item.TargetSignal != null)
+            switch (state)
             {
-                var text = active ? item.Label + " (" + value.ToString("0.###") + ")" : item.Label;
-                if (!string.Equals(button.Content as string, text, StringComparison.Ordinal)) button.Content = text;
-            }
+                case PanelButtonState.SingleRunning:
+                    button.Background = SingleOnBackground;
+                    button.BorderBrush = SingleOnBorder;
+                    button.Foreground = SingleOnForeground;
+                    break;
 
-            button.Background = active ? ToggleOnBackground : HoldBackground;
-            button.BorderBrush = active ? ToggleOnBorder : HoldBorder;
-            button.Foreground = active ? ToggleOnForeground : HoldForeground;
+                case PanelButtonState.CycleRunning:
+                    button.Background = CycleOnBackground;
+                    button.BorderBrush = CycleOnBorder;
+                    button.Foreground = CycleOnForeground;
+                    break;
+
+                default:
+                    button.Background = IdleBackground;
+                    button.BorderBrush = IdleBorder;
+                    button.Foreground = IdleForeground;
+                    break;
+            }
         }
 
         public static void ShowMessage(StackPanel host, string message)
@@ -81,44 +106,69 @@ namespace CanStudio.Panel
             host.Children.Add(BuildEmptyHint(message));
         }
 
-        // ---------------- 画布模式（vSpy 风格） ----------------
+        // ---------------- 分页面板（vs3 的多个 Dialog） ----------------
 
-        private static int BuildCanvas(StackPanel host, PanelConfig config, Action<PanelItem> onPress,
-            Action<PanelItem> onRelease, Dictionary<PanelItem, Button> map)
+        /// <summary>每个 Dialog 一个页签，页内按绝对坐标排布按钮。</summary>
+        private static int BuildPages(StackPanel host, PanelConfig config, Action<PanelItem> onClick,
+            Dictionary<PanelItem, Button> map, Action<int> onPageChanged)
         {
-            double maxX = 0;
-            double maxY = 0;
-            int usable = 0;
+            int total = 0;
 
-            foreach (var item in config.Buttons)
+            var tabs = new TabControl
             {
-                if (item == null) continue;
-                maxX = Math.Max(maxX, item.X + item.W);
-                maxY = Math.Max(maxY, item.Y + item.H);
-                usable++;
-            }
-
-            if (usable == 0) return 0;
-
-            var canvas = new Canvas
-            {
-                Width = maxX + 12,
-                Height = maxY + 12,
-                Margin = new Thickness(0, 0, 0, 0)
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Left
             };
 
-            if (config.Grid != null && config.Grid.Show) canvas.Background = BuildGridBrush(config.Grid.Step);
-
-            foreach (var item in config.Buttons)
+            if (onPageChanged != null)
             {
-                if (item == null) continue;
-
-                var button = BuildCanvasButton(item, onPress, onRelease);
-                if (map != null) map[item] = button;
-                Canvas.SetLeft(button, item.X);
-                Canvas.SetTop(button, item.Y);
-                canvas.Children.Add(button);
+                tabs.SelectionChanged += delegate
+                {
+                    if (tabs.SelectedIndex >= 0) onPageChanged(tabs.SelectedIndex);
+                };
             }
+
+            foreach (var page in config.Pages)
+            {
+                if (page == null || page.Buttons == null || page.Buttons.Count == 0) continue;
+
+                var canvas = BuildCanvasFor(page.Buttons, config.Grid, onClick, map);
+                if (canvas == null) continue;
+
+                total += page.Buttons.Count;
+
+                var tab = new TabItem
+                {
+                    Header = page.Name,
+                    Content = new Border
+                    {
+                        Background = CardBackground,
+                        BorderBrush = CardBorder,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(6),
+                        Padding = new Thickness(10),
+                        Margin = new Thickness(0, 6, 0, 8),
+                        Child = canvas
+                    }
+                };
+
+                tabs.Items.Add(tab);
+            }
+
+            if (tabs.Items.Count > 0) host.Children.Add(tabs);
+
+            return total;
+        }
+
+        // ---------------- 画布模式（vSpy 风格） ----------------
+
+        private static int BuildCanvas(StackPanel host, PanelConfig config, Action<PanelItem> onClick,
+            Dictionary<PanelItem, Button> map)
+        {
+            var canvas = BuildCanvasFor(config.Buttons, config.Grid, onClick, map);
+            if (canvas == null) return 0;
 
             var frame = new Border
             {
@@ -145,10 +195,51 @@ namespace CanStudio.Panel
             }
 
             host.Children.Add(frame);
-            return usable;
+            return config.Buttons.Count;
         }
 
-        private static Button BuildCanvasButton(PanelItem item, Action<PanelItem> onPress, Action<PanelItem> onRelease)
+        /// <summary>按绝对坐标生成一块画布；没有按钮时返回 null。</summary>
+        private static Canvas BuildCanvasFor(IList<PanelItem> items, PanelGrid grid,
+            Action<PanelItem> onClick, Dictionary<PanelItem, Button> map)
+        {
+            double maxX = 0;
+            double maxY = 0;
+            int usable = 0;
+
+            foreach (var item in items)
+            {
+                if (item == null) continue;
+                maxX = Math.Max(maxX, item.X + item.W);
+                maxY = Math.Max(maxY, item.Y + item.H);
+                usable++;
+            }
+
+            if (usable == 0) return null;
+
+            var canvas = new Canvas
+            {
+                Width = maxX + 12,
+                Height = maxY + 12,
+                Margin = new Thickness(0, 0, 0, 0)
+            };
+
+            if (grid != null && grid.Show) canvas.Background = BuildGridBrush(grid.Step);
+
+            foreach (var item in items)
+            {
+                if (item == null) continue;
+
+                var button = BuildCanvasButton(item, onClick);
+                if (map != null) map[item] = button;
+                Canvas.SetLeft(button, item.X);
+                Canvas.SetTop(button, item.Y);
+                canvas.Children.Add(button);
+            }
+
+            return canvas;
+        }
+
+        private static Button BuildCanvasButton(PanelItem item, Action<PanelItem> onClick)
         {
             bool resolved = item.IsResolved;
 
@@ -175,64 +266,13 @@ namespace CanStudio.Panel
                 return button;
             }
 
-            if (item.Mode == PanelButtonMode.Toggle)
-            {
-                ApplyToggleVisual(button, item.ToggleOn);
-                button.Click += delegate
-                {
-                    item.ToggleOn = !item.ToggleOn;
-                    ApplyToggleVisual(button, item.ToggleOn);
-                    onPress(item);
-                };
-                return button;
-            }
+            button.Background = IdleBackground;
+            button.BorderBrush = IdleBorder;
+            button.Foreground = IdleForeground;
 
-            button.Background = HoldBackground;
-            button.BorderBrush = HoldBorder;
-            button.Foreground = HoldForeground;
-
-            bool pressed = false;
-            long lastDownTicks = 0;
-
-            button.PreviewMouseLeftButtonDown += delegate
-            {
-                if (pressed) return;
-                pressed = true;
-                lastDownTicks = Environment.TickCount64;
-                onPress(item);
-            };
-
-            button.PreviewMouseLeftButtonUp += delegate
-            {
-                if (!pressed) return;
-                pressed = false;
-                onRelease(item);
-            };
-
-            // 鼠标移出或捕获丢失时也要补发松开帧，避免信号一直保持为 1
-            button.LostMouseCapture += delegate
-            {
-                if (!pressed) return;
-                pressed = false;
-                onRelease(item);
-            };
-
-            // 键盘空格 / 自动化 Invoke 不会产生按下-松开序列，这里补一次“按下即松开”
-            button.Click += delegate
-            {
-                if (Environment.TickCount64 - lastDownTicks < 400) return;
-                onPress(item);
-                onRelease(item);
-            };
+            button.Click += delegate { onClick(item); };
 
             return button;
-        }
-
-        private static void ApplyToggleVisual(Button button, bool on)
-        {
-            button.Background = on ? ToggleOnBackground : HoldBackground;
-            button.BorderBrush = on ? ToggleOnBorder : HoldBorder;
-            button.Foreground = on ? ToggleOnForeground : HoldForeground;
         }
 
         private static Brush BuildGridBrush(int step)
@@ -271,10 +311,8 @@ namespace CanStudio.Panel
                 builder.Append(item.TargetSignal.Name).Append(" · ").Append(item.TargetSignal.BitText);
                 builder.Append(item.TargetSignal.Order == ByteOrder.Motorola ? " · 大端" : " · 小端");
                 builder.Append("\n帧：").Append(item.TargetMessage == null ? item.CanIdText : item.TargetMessage.IdText + " " + item.TargetMessage.Name);
-                builder.Append(" · 按住=").Append(item.OnValue.ToString("0.###")).Append(" 松开=").Append(item.OffValue.ToString("0.###"));
-                builder.Append("\n按住方式：").Append(item.Mode == PanelButtonMode.Toggle
-                    ? "点击翻转，翻转后保持该值"
-                    : "按住写入该值并持续发送，满 1s 转长按值，松开回 " + item.OffValue.ToString("0.###"));
+                builder.Append(" · 按下=").Append(item.OnValue.ToString("0.###")).Append(" 弹起=").Append(item.OffValue.ToString("0.###"));
+                builder.Append("\n点击后按工具栏“发送方式”发：单次 = 按周期和次数发完就停；周期发送 = 一直发，再点一次停");
                 return builder.ToString();
             }
 

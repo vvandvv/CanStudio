@@ -15,6 +15,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -61,31 +62,40 @@ namespace CanStudio
         /// <summary>每个报文 ID 一份 8 字节影子数据，多个按钮改同一帧的不同位时互不覆盖。</summary>
         private readonly Dictionary<uint, byte[]> _panelShadow = new Dictionary<uint, byte[]>();
 
-        /// <summary>面板用到的报文（周期发送时逐个按报文周期发）。</summary>
+        /// <summary>当前 tab 页里面板涉及到的报文（开始后按各自 cycle_ms 周期发送）。</summary>
         private readonly List<MessageDef> _panelMessages = new List<MessageDef>();
         private readonly Dictionary<uint, long> _panelNextDue = new Dictionary<uint, long>();
         private DispatcherTimer _panelCycleTimer;
 
-        /// <summary>正在按住的按钮：按下时刻 + 是否已经切到“长按”值。</summary>
-        private readonly Dictionary<PanelItem, PanelHold> _panelHolds = new Dictionary<PanelItem, PanelHold>();
-
-        /// <summary>按钮控件索引，用来把“当前值”显示回按钮上。</summary>
+        /// <summary>按钮控件索引，用来刷新按钮配色。</summary>
         private readonly Dictionary<PanelItem, Button> _panelButtons = new Dictionary<PanelItem, Button>();
 
-        /// <summary>协议里的长按阈值：按住满 1s 由短按值 1 切成长按值 2。</summary>
-        private const int PanelLongPressMs = 1000;
+        /// <summary>是否处于“开始”状态：开始后当前页所有报文按周期发当前值（默认全 0）。</summary>
+        private bool _panelRunning;
 
-        /// <summary>每个报文本轮还剩几帧要发（“次数”限制用；不在表里表示不限）。</summary>
-        private readonly Dictionary<uint, int> _panelRemain = new Dictionary<uint, int>();
+        /// <summary>当前 tab 页序号（单页面板恒为 0）。</summary>
+        private int _panelPageIndex;
 
-        /// <summary>手动点了“停止”后暂停周期帧，下次按键或点“开始”恢复。</summary>
-        private bool _panelCycleStopped;
+        /// <summary>正在长按的按钮 → 还要发几帧（-1 表示不限，直到再点一次）。</summary>
+        private readonly Dictionary<PanelItem, int> _panelHold = new Dictionary<PanelItem, int>();
 
-        private sealed class PanelHold
+        /// <summary>toggle 按钮：值被锁存，每个周期帧都带这个值。</summary>
+        private readonly HashSet<PanelItem> _panelToggle = new HashSet<PanelItem>();
+
+        /// <summary>单次触发：还要发几帧（发满自动回 0）。</summary>
+        private readonly Dictionary<PanelItem, int> _panelPulse = new Dictionary<PanelItem, int>();
+
+        /// <summary>点击后等下一帧发送时要往下挂的按钮名（右侧帧区显示用）。</summary>
+        private readonly Dictionary<uint, List<string>> _panelClickLog = new Dictionary<uint, List<string>>();
+
+        /// <summary>全部复位：每个报文先发 5 帧全 1，再发 5 帧全 0。</summary>
+        private sealed class PanelResetPlan
         {
-            public long DownTicks;
-            public bool LongSent;
+            public int HighRemain;
+            public int LowRemain;
         }
+
+        private readonly Dictionary<uint, PanelResetPlan> _panelReset = new Dictionary<uint, PanelResetPlan>();
 
         // ---- CSV 录制回放 ----
         private readonly List<PlaybackItem> _playbackItems = new List<PlaybackItem>();
@@ -191,18 +201,22 @@ namespace CanStudio
             public uint LastCardId;
         }
 
-        /// <summary>面板状态文件（panel_state.json）：每个报文一份 8 字节当前数据。</summary>
+        /// <summary>面板状态文件（panel_state.json）：记录哪些按钮在周期发送（组合配置）。</summary>
         private sealed class PanelStateFile
         {
             public string SavedAt { get; set; }
             public string Panel { get; set; }
-            public List<PanelStateFrame> Frames { get; set; } = new List<PanelStateFrame>();
+            public List<PanelStateItem> Items { get; set; } = new List<PanelStateItem>();
         }
 
-        private sealed class PanelStateFrame
+        /// <summary>一个被保存的按钮：报文 ID + 信号名 + 触发类型（hold / toggle）+ 长按剩余帧数。</summary>
+        private sealed class PanelStateItem
         {
-            public string Id { get; set; }
-            public string Data { get; set; }
+            public string Label { get; set; }
+            public string CanId { get; set; }
+            public string Signal { get; set; }
+            public string Mode { get; set; }
+            public int Remain { get; set; }
         }
 
         private static readonly JsonSerializerOptions JsonIndented = new JsonSerializerOptions { WriteIndented = true };
@@ -276,6 +290,90 @@ namespace CanStudio
             _expectTimer.Start();
 
             Closing += MainWindow_Closing;
+
+            TryAutoLoadPanelFiles();
+        }
+
+        /// <summary>
+        /// 启动时自动载入程序目录里的固定文件名：panel.json + signal.json。
+        /// 找不到固定名时退一步：面板取目录里唯一的 *.panel.json，信号库优先取与面板同名的 X.signals.json。
+        /// 两者都没有就只是提示手动载入，不弹窗。
+        /// </summary>
+        private void TryAutoLoadPanelFiles()
+        {
+            string dir = AppContext.BaseDirectory;
+
+            string panelPath = ResolveAutoFile(dir, "panel.json", "*.panel.json");
+            string signalPath = null;
+
+            if (panelPath != null)
+            {
+                string baseName = Path.GetFileName(panelPath);
+                if (baseName.EndsWith(".panel.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    baseName = baseName.Substring(0, baseName.Length - ".panel.json".Length);
+                }
+                else
+                {
+                    baseName = Path.GetFileNameWithoutExtension(panelPath);
+                }
+
+                foreach (var candidate in new[] { baseName + ".signals.json", baseName + ".signal.json" })
+                {
+                    string path = Path.Combine(dir, candidate);
+                    if (!File.Exists(path)) continue;
+                    signalPath = path;
+                    break;
+                }
+            }
+
+            if (signalPath == null) signalPath = ResolveAutoFile(dir, "signal.json", "*.signals.json");
+
+            if (panelPath == null && signalPath == null)
+            {
+                Status("提示：程序目录下没有 panel.json / signal.json，可手动点“载入面板…”和“载入信号库…”");
+                return;
+            }
+
+            string signalName = null;
+
+            if (signalPath != null)
+            {
+                string source;
+                SignalDatabase db;
+                string error;
+
+                if (TryLoadSignalDatabase(signalPath, out source, out db, out error))
+                {
+                    _signalDb = db;
+                    _signalPath = signalPath;
+                    signalName = Path.GetFileName(signalPath);
+                    TxtSignalPath.Text = db.Name + " · " + db.Messages.Count + " 帧 / " + db.SignalCount + " 信号";
+                    TxtSignalPath.ToolTip = source;
+                }
+                else
+                {
+                    Status("信号库自动载入失败：" + FirstLine(error ?? string.Empty) + "（可手动点“载入信号库…”）");
+                }
+            }
+
+            if (panelPath == null) return;
+
+            LoadPanelFile(panelPath);
+
+            Status(signalName == null
+                ? "已自动载入面板：" + Path.GetFileName(panelPath) + "（信号库未载入，按钮可能置灰）"
+                : "已自动载入：" + Path.GetFileName(panelPath) + " + " + signalName);
+        }
+
+        /// <summary>优先用固定文件名；否则只在目录里唯一匹配时才用（避免选错文件）。</summary>
+        private static string ResolveAutoFile(string dir, string exactName, string pattern)
+        {
+            string exact = Path.Combine(dir, exactName);
+            if (File.Exists(exact)) return exact;
+
+            var files = Directory.GetFiles(dir, pattern);
+            return files.Length == 1 ? files[0] : null;
         }
 
         // ---------------- 设备 ----------------
@@ -2348,60 +2446,113 @@ namespace CanStudio
         private void BtnLoadPanel_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog();
-            dialog.Filter = "JSON 配置文件|*.json|所有文件|*.*";
+            dialog.Filter = "面板 / vs3 工程|*.json;*.vs3|JSON 配置文件|*.json|Vehicle Spy 3 工程|*.vs3|所有文件|*.*";
             if (dialog.ShowDialog(this) != true) return;
+
+            if (IsVs3(dialog.FileName))
+            {
+                LoadVs3Panel(dialog.FileName);
+                return;
+            }
 
             LoadPanelFile(dialog.FileName);
         }
 
-        /// <summary>重新载入：把磁盘上的信号库和面板 JSON 重新读一遍，改完文件不用重开程序。</summary>
+        /// <summary>
+        /// 刷新界面：把磁盘上的面板和信号库 JSON 重新读一遍，按最新内容重建按钮、重新绑定信号。
+        /// 两者缺一不可——只有面板没有信号库，按钮全是灰的；只有信号库没有面板，没有界面可刷。
+        /// </summary>
         private void BtnReloadPanel_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrEmpty(_panelPath))
+            if (string.IsNullOrEmpty(_panelPath) || string.IsNullOrEmpty(_signalPath))
             {
-                Status("还没有载入面板：请先点“载入面板…”");
+                Status("刷新需要面板和信号库都先载入：请点“载入面板…”和“载入信号库…”");
                 return;
             }
 
-            if (!string.IsNullOrEmpty(_signalPath))
+            SignalDatabase db;
+            string source;
+            string error;
+            if (!TryLoadSignalDatabase(_signalPath, out source, out db, out error))
             {
-                SignalDatabase db;
-                string error;
-                if (SignalDatabaseLoader.TryLoad(_signalPath, out db, out error))
-                {
-                    _signalDb = db;
-                    TxtSignalPath.Text = db.Name + " · " + db.Messages.Count + " 帧 / " + db.SignalCount + " 信号";
-                }
-                else
-                {
-                    Status("信号库重新载入失败：" + FirstLine(error));
-                }
+                Status("信号库刷新失败：" + FirstLine(error));
+                return;
             }
 
+            _signalDb = db;
+            TxtSignalPath.Text = db.Name + " · " + db.Messages.Count + " 帧 / " + db.SignalCount + " 信号";
+            TxtSignalPath.ToolTip = source;
+
             _panelShadow.Clear();
-            _panelHolds.Clear();
-            _panelRemain.Clear();
-            _panelNextDue.Clear();
-            _panelCycleStopped = false;
 
             LoadPanelFile(_panelPath);
-            Status("已重新载入（信号库 + 面板）：" + TxtPanelPath.Text);
+            Status("已刷新（面板 + 信号库）：" + TxtPanelPath.Text);
         }
 
         private void BtnLoadSignals_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog();
-            dialog.Filter = "信号库 JSON|*.json|所有文件|*.*";
+            dialog.Filter = "信号库 / 协议矩阵|*.json;*.xlsx|信号库 JSON|*.json|协议矩阵 Excel|*.xlsx|所有文件|*.*";
             if (dialog.ShowDialog(this) != true) return;
 
             LoadSignalFile(dialog.FileName);
         }
 
+        private static bool IsVs3(string path)
+        {
+            return string.Equals(Path.GetExtension(path), ".vs3", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 读信号库：json 直接读；协议矩阵 xlsx 先转成同名 xxx.signals.json 再读。
+        /// sourcePath 是真正被读取的 json（xlsx 时会指向生成的文件）。
+        /// </summary>
+        private static bool TryLoadSignalDatabase(string path, out string sourcePath, out SignalDatabase db, out string error)
+        {
+            sourcePath = path;
+            db = null;
+            error = null;
+
+            if (XlsxSignalImporter.IsProtocolWorkbook(path))
+            {
+                string generated;
+                if (!XlsxSignalImporter.Import(path, out generated, out error)) return false;
+                sourcePath = generated;
+            }
+
+            return SignalDatabaseLoader.TryLoad(sourcePath, out db, out error);
+        }
+
+        /// <summary>
+        /// 选 vs3 工程：只导出面板（每 Dialog 一页）并刷新界面。
+        /// 信号库不从这里来——信号定义以协议矩阵导出的 signal.json 为准。
+        /// </summary>
+        private void LoadVs3Panel(string path)
+        {
+            string panelPath;
+            string error;
+
+            if (!Vs3Importer.ImportPanel(path, out panelPath, out error))
+            {
+                Status("vs3 面板导入失败：" + FirstLine(error ?? string.Empty));
+                MessageBox.Show(this, error, "vs3 面板导入失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            LoadPanelFile(panelPath);
+
+            int pages = _panelConfig == null || _panelConfig.Pages == null ? 0 : _panelConfig.Pages.Count;
+            Status(_signalDb == null
+                ? "已导入 vs3 面板（" + pages + " 页）· 还没有信号库，按钮需载入 signal.json 后才可用"
+                : "已导入 vs3 面板（" + pages + " 页），已按当前信号库完成绑定");
+        }
+
         private void LoadSignalFile(string path)
         {
             SignalDatabase db;
+            string source;
             string error;
-            if (!SignalDatabaseLoader.TryLoad(path, out db, out error))
+            if (!TryLoadSignalDatabase(path, out source, out db, out error))
             {
                 Status("信号库无效：" + FirstLine(error));
                 MessageBox.Show(this, error, "信号库无效", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -2411,13 +2562,20 @@ namespace CanStudio
             _signalDb = db;
             _signalPath = path;
             _panelShadow.Clear();
+            BtnReloadPanel.IsEnabled = !string.IsNullOrEmpty(_panelPath);
 
             TxtSignalPath.Text = db.Name + " · " + db.Messages.Count + " 帧 / " + db.SignalCount + " 信号";
-            TxtSignalPath.ToolTip = path;
+            TxtSignalPath.ToolTip = source;
 
             var loaded = "已载入信号库：" + db.Name + "（" + db.Messages.Count + " 帧、" + db.SignalCount + " 个信号";
             if (db.Warnings.Count > 0) loaded += "，另有 " + db.Warnings.Count + " 个信号缺位定义被跳过";
-            Status(loaded + "）");
+            loaded += "）";
+            if (!string.Equals(source, path, StringComparison.OrdinalIgnoreCase))
+            {
+                loaded += "· 已由协议表生成本地 " + Path.GetFileName(source);
+            }
+
+            Status(loaded);
 
             // 已有面板时按新信号库重新解析按钮
             if (!string.IsNullOrEmpty(_panelPath)) LoadPanelFile(_panelPath);
@@ -2425,12 +2583,7 @@ namespace CanStudio
 
         private void PanelOption_Changed(object sender, RoutedEventArgs e)
         {
-            if (ReferenceEquals(sender, ChkSeedFromRx))
-            {
-                // 换了取底方式就丢掉影子数据，下次发送重新取
-                _panelShadow.Clear();
-            }
-            else if (ReferenceEquals(sender, CmbPanelChannel))
+            if (ReferenceEquals(sender, CmbPanelChannel))
             {
                 // 换通道后重新计时，避免新旧通道交错
                 _panelNextDue.Clear();
@@ -2453,15 +2606,25 @@ namespace CanStudio
             ResolvePanelSignals(config, out resolved, out unresolved);
 
             _panelButtons.Clear();
-            int count = PanelBuilder.Build(PanelHost, config, OnPanelPress, OnPanelRelease, _panelButtons);
-            CollectPanelMessages(config);
+            int count = PanelBuilder.Build(PanelHost, config, OnPanelClick, _panelButtons, OnPanelPageChanged);
 
             _panelConfig = config;
             _panelPath = path;
-            BtnReloadPanel.IsEnabled = true;
+            _panelPageIndex = 0;
+            _panelRunning = false;
+            _panelHold.Clear();
+            _panelToggle.Clear();
+            _panelPulse.Clear();
+            _panelReset.Clear();
+            _panelNextDue.Clear();
+            ClearPanelFrameDisplay();
+            RebuildCurrentPageMessages();
+
+            BtnReloadPanel.IsEnabled = !string.IsNullOrEmpty(_signalPath);
             TxtPanelPath.Text = Path.GetFileName(path) + " · " + count + " 个按钮";
             TxtPanelPath.ToolTip = path;
-            RefreshAllPanelVisuals();
+            UpdatePanelPauseButton();
+            ApplyPanelVisuals();
 
             if (!config.IsCanvas)
             {
@@ -2507,380 +2670,158 @@ namespace CanStudio
             }
         }
 
-        private void OnPanelPress(PanelItem item)
+        /// <summary>
+        /// 点击按钮：按“发送方式”启动这个按钮的发送任务。
+        /// 单次 = 立即发一帧，然后按周期补发到“次数”用完；周期 = 一直发，再点一次停。
+        /// 同一个报文的多个按钮合并成一帧发出，不会每个按钮各发一帧。
+        /// </summary>
+        private void OnPanelClick(PanelItem item)
         {
             if (item == null) return;
 
-            // 翻转按钮：点一下就把信号翻到新状态发一帧，之后由周期帧维持
-            if (item.Mode == PanelButtonMode.Toggle)
-            {
-                PanelSend(item, item.ToggleOn);
-                return;
-            }
+            var device = _device;
 
-            // 按住型：按下先按协议写 1（短按）发一帧，按住满 1s 再切成长按值 2
-            PanelSend(item, true);
-
-            if (item.TargetSignal != null && item.TargetMessage != null)
-            {
-                _panelHolds[item] = new PanelHold { DownTicks = Environment.TickCount64 };
-            }
-        }
-
-        private void OnPanelRelease(PanelItem item)
-        {
-            if (item == null || item.Mode == PanelButtonMode.Toggle) return;
-
-            PanelHold hold;
-            long elapsed = 0;
-            if (_panelHolds.TryGetValue(item, out hold))
-            {
-                elapsed = Environment.TickCount64 - hold.DownTicks;
-                _panelHolds.Remove(item);
-            }
-
+            // 旧式固定字节按钮（vs3 的 TxButton、分组格式）：点一下发一帧
             if (item.TargetSignal == null || item.TargetMessage == null)
             {
-                PanelSend(item, false);
-                return;
-            }
-
-            int interval = PanelInterval(item.TargetMessage);
-
-            if (elapsed >= interval)
-            {
-                PanelSend(item, false, false);
-            }
-            else
-            {
-                // 短按：协议是“发一帧”，这一帧的 1 要占满一个报文周期，
-                // 所以先只把影子写回 0，等满一个周期再由周期帧把 0 带出去
-                PanelWrite(item, false);
-                _panelNextDue[item.TargetMessage.Id] =
-                    Environment.TickCount64 + Math.Max(20, interval - elapsed);
-            }
-        }
-
-        private int HoldIntervalMs
-        {
-            get
-            {
-                int value;
-                if (int.TryParse(TxtHoldInterval.Text, out value) && value >= 20 && value <= 5000) return value;
-                return 200;
-            }
-        }
-
-        /// <summary>周期帧次数：0 或空表示一直发。</summary>
-        private int CycleCountLimit
-        {
-            get
-            {
-                int value;
-                if (int.TryParse(TxtCycleCount.Text, out value) && value > 0) return value;
-                return 0;
-            }
-        }
-
-        /// <summary>
-        /// 按键触发新一轮周期发送：“次数”就是本轮该帧总共发几帧（含按下这一帧）。
-        /// 次数 0 表示一直发；本轮已经发满（剩余 0）后要等下一次按键才会重新开始。
-        /// </summary>
-        private void ArmPanelCycle(MessageDef message, bool sentOne)
-        {
-            if (message == null) return;
-
-            _panelCycleStopped = false;
-
-            int limit = CycleCountLimit;
-            if (limit <= 0)
-            {
-                _panelRemain.Remove(message.Id);
-                return;
-            }
-
-            int remain;
-            if (_panelRemain.TryGetValue(message.Id, out remain) && remain > 0) return;
-
-            _panelRemain[message.Id] = Math.Max(0, limit - (sentOne ? 1 : 0));
-        }
-
-        /// <summary>该报文的发送周期：信号库 cycle_ms，缺省用界面上的“周期 ms”。</summary>
-        private int PanelInterval(MessageDef message)
-        {
-            int interval = message != null && message.CycleMs > 0 ? message.CycleMs : HoldIntervalMs;
-            return interval < 20 ? 20 : interval;
-        }
-
-        /// <summary>收集面板用到的报文，并按需启动周期发送定时器。</summary>
-        private void CollectPanelMessages(PanelConfig config)
-        {
-            _panelMessages.Clear();
-            _panelNextDue.Clear();
-            _panelHolds.Clear();
-
-            if (config != null && config.IsCanvas)
-            {
-                var seen = new HashSet<uint>();
-                foreach (var item in config.Buttons)
+                if (device == null || !device.IsOpen)
                 {
-                    if (item == null || item.TargetMessage == null) continue;
-                    if (!seen.Add(item.TargetMessage.Id)) continue;
-                    _panelMessages.Add(item.TargetMessage);
+                    Status("请先在上方设备栏点击 Attach 连接设备");
+                    return;
                 }
-            }
 
-            EnsurePanelCycleTimer();
-        }
+                if (item.Payload == null) return;
 
-        private void EnsurePanelCycleTimer()
-        {
-            if (_panelCycleTimer != null) return;
+                var legacy = new CanFrame
+                {
+                    Time = DateTime.Now,
+                    Channel = item.ChannelIndex,
+                    Dir = "TX",
+                    Extended = item.IsExtended,
+                    Remote = false,
+                    Id = item.FrameId,
+                    Data = (byte[])item.Payload.Clone(),
+                    Dlc = item.Payload.Length
+                };
 
-            _panelCycleTimer = new DispatcherTimer();
-            _panelCycleTimer.Interval = TimeSpan.FromMilliseconds(20);
-            _panelCycleTimer.Tick += PanelCycleTick;
-            _panelCycleTimer.Start();
-        }
-
-        /// <summary>周期帧：按住期间一定要持续发；空闲时是否常发由“发送方式”决定，次数用完即停。</summary>
-        private void PanelCycleTick(object sender, EventArgs e)
-        {
-            if (_panelMessages.Count == 0) return;
-            if (_panelCycleStopped) return;
-
-            var device = _device;
-            if (device == null || !device.IsOpen) return;
-
-            long now = Environment.TickCount64;
-
-            // 按住满 1s 的按钮先把值切成长按值 2
-            UpgradeLongHolds(now);
-
-            bool idlePeriodic = CmbHoldMode != null && CmbHoldMode.SelectedIndex == 1;
-
-            foreach (var message in _panelMessages)
-            {
-                int remain;
-                bool limited = _panelRemain.TryGetValue(message.Id, out remain);
-                if (limited && remain <= 0) continue;
-
-                // 次数本轮还没发完，就按周期接着发；否则只有“周期发送”或按住时才发
-                if (!limited && !idlePeriodic && !IsHeldMessage(message)) continue;
-
-                long due;
-                if (_panelNextDue.TryGetValue(message.Id, out due) && now < due) continue;
-
-                _panelNextDue[message.Id] = now + PanelInterval(message);
-
-                var payload = GetPanelShadow(message);
-                var frame = BuildPanelFrame(message, payload, message.Id > 0x7FF);
-
-                // 周期帧不回显、不录制，避免刷屏；按键状态变化时那一帧才回显和录制
-                if (!TransmitFrame(frame, false, FrameSource.Manual, false)) continue;
-
-                // 发满“次数”就停在这一轮：保留计数 0，等下次按键重新开始
-                if (limited) _panelRemain[message.Id] = Math.Max(0, remain - 1);
-            }
-        }
-
-        /// <summary>手动停止周期帧（下次按键会自动恢复）。</summary>
-        private void BtnPanelStop_Click(object sender, RoutedEventArgs e)
-        {
-            _panelCycleStopped = true;
-            _panelNextDue.Clear();
-            _panelRemain.Clear();
-            Status("已停止面板周期发送：再按任意按钮，或点“开始”即可恢复");
-        }
-
-        /// <summary>恢复周期帧（不改变当前信号值）。</summary>
-        private void BtnPanelStart_Click(object sender, RoutedEventArgs e)
-        {
-            _panelCycleStopped = false;
-            _panelNextDue.Clear();
-            _panelRemain.Clear();
-            Status("已恢复面板周期发送（" + _panelMessages.Count + " 帧）");
-        }
-
-        /// <summary>复位：把面板用到的报文全部清零并各发一帧。</summary>
-        private void BtnPanelReset_Click(object sender, RoutedEventArgs e)
-        {
-            if (_panelMessages.Count == 0)
-            {
-                Status("还没有载入面板");
+                if (TransmitFrame(legacy, true, FrameSource.Manual))
+                {
+                    Status("已发送 " + item.Label + " · " + PanelBuilder.DescribeFrame(item));
+                }
                 return;
             }
 
-            var device = _device;
             if (device == null || !device.IsOpen)
             {
                 Status("请先在上方设备栏点击 Attach 连接设备");
                 return;
             }
 
-            _panelHolds.Clear();
-
-            int sent = 0;
-            foreach (var message in _panelMessages)
+            if (!_panelRunning)
             {
-                var payload = GetPanelShadow(message);
-                Array.Clear(payload, 0, payload.Length);
+                Status("请先点“开始”：开始后当前页所有报文才按周期发送");
+                return;
+            }
 
-                var frame = BuildPanelFrame(message, payload, message.Id > 0x7FF);
-                if (TransmitFrame(frame, true, FrameSource.Manual))
+            if (item.Mode == PanelButtonMode.Toggle)
+            {
+                if (_panelToggle.Remove(item))
                 {
-                    sent++;
-                    ArmPanelCycle(message, true);
+                    Status("已取消锁存：" + item.Label + "（该位回到 " + item.OffValue.ToString("0.###") + "）");
                 }
-            }
-
-            Status("已复位：面板报文全部清零，发送 " + sent + " 帧");
-            RefreshAllPanelVisuals();
-        }
-
-        /// <summary>把当前所有面板报文的状态存成 panel_state.json。</summary>
-        private void BtnPanelSaveState_Click(object sender, RoutedEventArgs e)
-        {
-            if (_panelMessages.Count == 0)
-            {
-                Status("还没有载入面板");
-                return;
-            }
-
-            var state = new PanelStateFile();
-            state.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-            state.Panel = string.IsNullOrEmpty(_panelPath) ? string.Empty : Path.GetFileName(_panelPath);
-
-            foreach (var message in _panelMessages)
-            {
-                var payload = GetPanelShadow(message);
-                state.Frames.Add(new PanelStateFrame
+                else
                 {
-                    Id = message.IdText,
-                    Data = SignalCodec.ToHexText(payload)
-                });
-            }
-
-            try
-            {
-                File.WriteAllText(PanelStatePath, JsonSerializer.Serialize(state, JsonIndented), Encoding.UTF8);
-            }
-            catch (Exception ex)
-            {
-                Status("保存面板状态失败：" + ex.Message);
-                return;
-            }
-
-            Status("已保存面板状态：" + state.Frames.Count + " 帧 → panel_state.json");
-        }
-
-        /// <summary>读取 panel_state.json，把状态写回影子数据并各发一帧。</summary>
-        private void BtnPanelLoadState_Click(object sender, RoutedEventArgs e)
-        {
-            if (_panelMessages.Count == 0)
-            {
-                Status("还没有载入面板");
-                return;
-            }
-
-            if (!File.Exists(PanelStatePath))
-            {
-                Status("没有找到 panel_state.json：先点“保存状态”存一份");
-                return;
-            }
-
-            PanelStateFile state;
-            try
-            {
-                state = JsonSerializer.Deserialize<PanelStateFile>(File.ReadAllText(PanelStatePath));
-            }
-            catch (Exception ex)
-            {
-                Status("面板状态读取失败：" + ex.Message);
-                return;
-            }
-
-            if (state == null || state.Frames == null || state.Frames.Count == 0)
-            {
-                Status("panel_state.json 里没有帧数据");
-                return;
-            }
-
-            var device = _device;
-            bool canSend = device != null && device.IsOpen;
-
-            _panelHolds.Clear();
-
-            int applied = 0;
-            foreach (var saved in state.Frames)
-            {
-                uint id;
-                if (!SignalDatabaseLoader.TryParseHex(saved.Id, out id)) continue;
-
-                MessageDef message = null;
-                foreach (var candidate in _panelMessages)
-                {
-                    if (candidate.Id == id) { message = candidate; break; }
+                    _panelToggle.Add(item);
+                    Status("已锁存：" + item.Label + " = " + item.OnValue.ToString("0.###") + "（再点一次取消）");
                 }
-                if (message == null) continue;
 
-                byte[] payload;
-                if (!TryParseHexBytes(saved.Data, out payload)) continue;
+                AddPanelClickLog(item);
+                ApplyPanelVisuals();
+                return;
+            }
 
-                var shadow = GetPanelShadow(message);
-                Array.Clear(shadow, 0, shadow.Length);
-                Array.Copy(payload, shadow, Math.Min(payload.Length, shadow.Length));
-
-                if (canSend)
+            if (IsHoldButton(item))
+            {
+                if (_panelHold.Remove(item))
                 {
-                    TransmitFrame(BuildPanelFrame(message, shadow, message.Id > 0x7FF), true, FrameSource.Manual);
+                    Status("已松开：" + item.Label + "（该位回到 " + item.OffValue.ToString("0.###") + "）");
                 }
-                applied++;
+                else
+                {
+                    int frames = HoldFrames;
+                    _panelHold[item] = frames;
+                    Status("长按置位：" + item.Label + " = " + item.OnValue.ToString("0.###")
+                           + (frames < 0 ? "（不限帧数，再点一次松开）" : "（发 " + frames + " 帧后自动弹起）"));
+                }
+
+                AddPanelClickLog(item);
+                ApplyPanelVisuals();
+                return;
             }
 
-            RefreshAllPanelVisuals();
-            Status("已载入面板状态：" + applied + " 帧"
-                   + (canSend ? "，已各发一帧" : "（未 Attach，只更新了界面状态）"));
+            // 单次：从该报文下一个周期帧开始置位，发满“单次帧数”后自动回 0
+            int single = SingleFrames;
+            _panelPulse[item] = single;
+            AddPanelClickLog(item);
+            Status("单次触发：" + item.Label + "（置位 " + single + " 帧后自动回 0）");
         }
 
-        private static bool TryParseHexBytes(string text, out byte[] bytes)
+        /// <summary>记下这次点击，等该报文下一帧发出时在右侧挂一条 5 秒的日志。</summary>
+        private void AddPanelClickLog(PanelItem item)
         {
-            bytes = new byte[0];
-            if (string.IsNullOrWhiteSpace(text)) return false;
+            if (item == null || item.TargetMessage == null) return;
 
-            var parts = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            var list = new List<byte>(parts.Length);
-            foreach (var part in parts)
+            List<string> labels;
+            if (!_panelClickLog.TryGetValue(item.TargetMessage.Id, out labels))
             {
-                byte value;
-                if (!byte.TryParse(part, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value)) return false;
-                list.Add(value);
+                labels = new List<string>();
+                _panelClickLog[item.TargetMessage.Id] = labels;
             }
 
-            bytes = list.ToArray();
-            return true;
+            labels.Add(item.Label);
         }
 
-        /// <summary>按住满 1s：把值从 1 换成信号表里的“长按”值（通常 2）并立即发一帧。</summary>
-        private void UpgradeLongHolds(long now)
+        /// <summary>该报文的发送周期：信号库里写的 cycle_ms，没写就按 200ms。</summary>
+        private static int PanelInterval(MessageDef message)
         {
-            if (_panelHolds.Count == 0) return;
+            int interval = message != null && message.CycleMs > 0 ? message.CycleMs : 200;
+            return interval < 20 ? 20 : interval;
+        }
 
-            foreach (var pair in _panelHolds)
+        /// <summary>单次触发持续几个周期帧：1 / 3 / 5。</summary>
+        private int SingleFrames
+        {
+            get
             {
-                var hold = pair.Value;
-                if (hold.LongSent) continue;
-                if (now - hold.DownTicks < PanelLongPressMs) continue;
-
-                var item = pair.Key;
-                if (item.TargetSignal == null || item.TargetMessage == null) continue;
-
-                double longValue;
-                if (!TryGetLongValue(item.TargetSignal, out longValue)) continue;
-
-                hold.LongSent = true;
-                PanelSend(item, longValue);
+                int index = CmbSingleFrames == null ? 0 : CmbSingleFrames.SelectedIndex;
+                return index == 1 ? 3 : index == 2 ? 5 : 1;
             }
+        }
+
+        /// <summary>长按一次持续几个周期帧：100~500，或 -1 表示不限（一直发到再点一次）。</summary>
+        private int HoldFrames
+        {
+            get
+            {
+                int index = CmbHoldFrames == null ? 0 : CmbHoldFrames.SelectedIndex;
+                if (index < 0) return 100;
+                if (index >= 5) return -1;
+                return (index + 1) * 100;
+            }
+        }
+
+        /// <summary>
+        /// 长按按钮：on_value 本身就是信号表里的“长按值”（一般 2）。
+        /// 短按（on_value = 1）走单次脉冲，长按一直置位到再点一次。
+        /// </summary>
+        private static bool IsHoldButton(PanelItem item)
+        {
+            if (item == null || item.Mode == PanelButtonMode.Toggle) return false;
+
+            double longValue;
+            if (TryGetLongValue(item.TargetSignal, out longValue) && Math.Abs(item.OnValue - longValue) < 1e-9) return true;
+
+            return item.OnValue > 1.5;
         }
 
         /// <summary>信号状态表里带“长按”的那个值（例如 2=ON1-长按≥1s）。</summary>
@@ -2903,20 +2844,794 @@ namespace CanStudio
             return false;
         }
 
-        /// <summary>这一帧上是否有按钮正被按住。</summary>
-        private bool IsHeldMessage(MessageDef message)
+        /// <summary>当前 tab 页里的按钮（单页面板就是整个面板）。</summary>
+        private IList<PanelItem> CurrentPageItems()
         {
-            if (_panelHolds.Count == 0) return false;
+            var config = _panelConfig;
+            if (config == null) return new List<PanelItem>();
+            if (!config.HasPages) return config.Buttons ?? new List<PanelItem>();
 
-            foreach (var pair in _panelHolds)
+            if (_panelPageIndex < 0 || _panelPageIndex >= config.Pages.Count) return new List<PanelItem>();
+
+            var page = config.Pages[_panelPageIndex];
+            return page == null || page.Buttons == null ? new List<PanelItem>() : page.Buttons;
+        }
+
+        /// <summary>按各报文周期发一帧：复位期间发全 1 / 全 0，平时按 长按 / toggle / 单次脉冲 组装。</summary>
+        private void SendPanelFrame(MessageDef message, PanelResetPlan reset)
+        {
+            if (message == null) return;
+
+            var payload = GetPanelShadow(message);
+            BuildPanelPayload(message, payload, reset);
+
+            var frame = BuildPanelFrame(message, payload, message.Id > 0x7FF);
+
+            // 平时周期帧不回显、不录制，避免刷屏；复位帧才回显录制
+            if (!TransmitFrame(frame, reset != null, FrameSource.Manual, reset != null)) return;
+
+            _panelNextDue[message.Id] = Environment.TickCount64 + PanelInterval(message);
+
+            AdvancePanelTriggers(message);
+            ShowPanelFrame(message, payload);
+            AppendPanelClickRows(message, payload);
+        }
+
+        /// <summary>一帧发完，把单次 / 长按的剩余帧数减 1，减到 0 自动弹起回 0。</summary>
+        private void AdvancePanelTriggers(MessageDef message)
+        {
+            bool changed = false;
+
+            foreach (var pair in new List<KeyValuePair<PanelItem, int>>(_panelPulse))
             {
-                var msg = pair.Key.TargetMessage;
-                if (msg != null && msg.Id == message.Id) return true;
+                var target = pair.Key.TargetMessage;
+                if (target == null || target.Id != message.Id) continue;
+
+                if (pair.Value <= 1)
+                {
+                    _panelPulse.Remove(pair.Key);
+                    changed = true;
+                }
+                else
+                {
+                    _panelPulse[pair.Key] = pair.Value - 1;
+                }
+            }
+
+            foreach (var pair in new List<KeyValuePair<PanelItem, int>>(_panelHold))
+            {
+                var target = pair.Key.TargetMessage;
+                if (target == null || target.Id != message.Id) continue;
+                if (pair.Value < 0) continue; // 不限帧数
+
+                if (pair.Value <= 1)
+                {
+                    _panelHold.Remove(pair.Key);
+                    changed = true;
+                }
+                else
+                {
+                    _panelHold[pair.Key] = pair.Value - 1;
+                }
+            }
+
+            if (changed) ApplyPanelVisuals();
+        }
+
+        /// <summary>把这次点击的事件行挂在该 ID 卡片下面（5 秒后消失）。</summary>
+        private void AppendPanelClickRows(MessageDef message, byte[] payload)
+        {
+            List<string> labels;
+            if (!_panelClickLog.TryGetValue(message.Id, out labels) || labels.Count == 0) return;
+
+            PanelFrameCard card;
+            if (!_frameCards.TryGetValue(message.Id, out card))
+            {
+                labels.Clear();
+                return;
+            }
+
+            long now = Environment.TickCount64;
+            foreach (var label in labels)
+            {
+                var row = CreateFrameRow(label, payload);
+                card.Children.Children.Add(row);
+                _frameRows.Add(new PanelFrameRow { Card = card, Row = row, ExpireTicks = now + FrameTransientMs });
+            }
+
+            labels.Clear();
+            PlaceFrameCard(card, true, true);
+        }
+
+        /// <summary>
+        /// 组装一帧：复位期间整帧全 1 / 全 0；平时按信号归并，优先级 单次脉冲 &gt; 长按 &gt; toggle &gt; 空闲(0)。
+        /// 同一个信号可能被多个按钮共用（短按/长按），必须归并后再写，否则后面的按钮会把值清 0。
+        /// </summary>
+        private void BuildPanelPayload(MessageDef message, byte[] payload, PanelResetPlan reset)
+        {
+            if (payload == null) return;
+
+            if (reset != null)
+            {
+                byte value = reset.HighRemain > 0 ? (byte)0xFF : (byte)0x00;
+                for (int i = 0; i < payload.Length; i++) payload[i] = value;
+                return;
+            }
+
+            var chosen = new Dictionary<SignalDef, PanelItem>();
+            var rank = new Dictionary<SignalDef, int>();
+
+            foreach (var item in CurrentPageItems())
+            {
+                if (item == null || item.TargetSignal == null || item.TargetMessage == null) continue;
+                if (item.TargetMessage.Id != message.Id) continue;
+
+                int itemRank = _panelPulse.ContainsKey(item) ? 3
+                    : _panelHold.ContainsKey(item) ? 2
+                    : _panelToggle.Contains(item) ? 1
+                    : 0;
+
+                int existingRank;
+                if (!rank.TryGetValue(item.TargetSignal, out existingRank) || itemRank > existingRank)
+                {
+                    rank[item.TargetSignal] = itemRank;
+                    chosen[item.TargetSignal] = item;
+                }
+            }
+
+            foreach (var pair in chosen)
+            {
+                bool on = rank[pair.Key] > 0;
+                long raw = SignalCodec.PhysicalToRaw(pair.Key, on ? pair.Value.OnValue : pair.Value.OffValue);
+                SignalCodec.Encode(payload, pair.Key, raw);
+            }
+        }
+
+        /// <summary>按 长按按下 状态刷新按钮配色（按下时淡蓝）。</summary>
+        private void ApplyPanelVisuals()
+        {
+            var config = _panelConfig;
+            if (config == null) return;
+
+            foreach (var item in config.Buttons)
+            {
+                Button button;
+                if (!_panelButtons.TryGetValue(item, out button)) continue;
+
+                var state = _panelHold.ContainsKey(item)
+                    ? PanelBuilder.PanelButtonState.CycleRunning
+                    : PanelBuilder.PanelButtonState.Idle;
+
+                PanelBuilder.ApplyState(button, item, state);
+            }
+        }
+
+        // ---------------- 右侧“正在发送的帧” ----------------
+
+        /// <summary>单次触发的帧在右侧保留多久（毫秒）。</summary>
+        private const int FrameTransientMs = 5000;
+
+        private static readonly Brush FrameCardBorderCycle = new SolidColorBrush(Color.FromRgb(0x60, 0xA5, 0xFA));
+        private static readonly Brush FrameCardBorderSingle = new SolidColorBrush(Color.FromRgb(0x86, 0xEF, 0xAC));
+        private static readonly Brush FrameZeroForeground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF));
+        private static readonly Brush FrameModifiedForeground = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8));
+        private static readonly Brush FrameModifiedBackground = new SolidColorBrush(Color.FromRgb(0xDB, 0xEA, 0xFE));
+
+        private sealed class PanelFrameCard
+        {
+            public uint Id;
+            public Border Root;
+            public TextBlock Caption;
+            public TextBlock Data;
+            public StackPanel Children;
+
+            /// <summary>0 = 常驻（正在发送非 0 数据）；否则到这个时刻后移除。</summary>
+            public long TransientUntil;
+        }
+
+        private sealed class PanelFrameRow
+        {
+            public PanelFrameCard Card;
+            public FrameworkElement Row;
+            public long ExpireTicks;
+        }
+
+        private readonly Dictionary<uint, PanelFrameCard> _frameCards = new Dictionary<uint, PanelFrameCard>();
+        private readonly List<PanelFrameRow> _frameRows = new List<PanelFrameRow>();
+        private DispatcherTimer _frameExpireTimer;
+
+        /// <summary>
+        /// 刷新右侧帧显示：周期帧常驻并实时更新数据；单次帧挂在该 ID 卡片下面，5 秒后消失。
+        /// </summary>
+        /// <summary>
+        /// 刷新右侧帧显示：有非 0 数据（或按钮在按/锁存/脉冲）的 ID 常驻在最上面；
+        /// 回到全 0 后再保留 5 秒消失，避免开始后一屏全是 0 卡片。
+        /// </summary>
+        private void ShowPanelFrame(MessageDef message, byte[] payload)
+        {
+            if (message == null || payload == null || PanelFrameHost == null) return;
+
+            EnsureFrameExpireTimer();
+
+            PanelFrameCard card;
+            if (!_frameCards.TryGetValue(message.Id, out card))
+            {
+                card = CreateFrameCard(message);
+                _frameCards[message.Id] = card;
+            }
+
+            long now = Environment.TickCount64;
+            bool pinned = _panelRunning || HasActiveState(message);
+
+            card.Caption.Text = (pinned ? "发送中 · " : "空闲 · ") + message.Name;
+            SetFrameData(card.Data, payload);
+
+            if (pinned)
+            {
+                bool wasTransient = card.TransientUntil != 0;
+                card.Root.BorderBrush = FrameCardBorderCycle;
+                card.TransientUntil = 0;
+                PlaceFrameCard(card, true, wasTransient);
+                return;
+            }
+
+            if (!PanelFrameHost.Children.Contains(card.Root)) return;
+
+            card.Root.BorderBrush = FrameCardBorderSingle;
+            card.TransientUntil = now + FrameTransientMs;
+        }
+
+        /// <summary>这一帧上是否有按钮处于长按 / 锁存 / 待发脉冲状态。</summary>
+        private bool HasActiveState(MessageDef message)
+        {
+            foreach (var item in CurrentPageItems())
+            {
+                if (item == null || item.TargetMessage == null) continue;
+                if (item.TargetMessage.Id != message.Id) continue;
+                if (_panelHold.ContainsKey(item) || _panelToggle.Contains(item) || _panelPulse.ContainsKey(item)) return true;
             }
 
             return false;
         }
 
+        /// <summary>发送中的卡片按 ID 升序固定在最上面，空闲/临时卡片追加在末尾。</summary>
+        private void PlaceFrameCard(PanelFrameCard card, bool pinTop, bool force = false)
+        {
+            if (PanelFrameHost == null) return;
+
+            bool existed = PanelFrameHost.Children.Contains(card.Root);
+            if (existed && !pinTop && !force) return;
+
+            PanelFrameHost.Children.Remove(card.Root);
+
+            if (!pinTop)
+            {
+                PanelFrameHost.Children.Add(card.Root);
+                return;
+            }
+
+            int index = 0;
+            foreach (var pair in _frameCards)
+            {
+                if (ReferenceEquals(pair.Value, card)) continue;
+                if (pair.Value.TransientUntil != 0) continue;
+                if (pair.Value.Id < card.Id) index++;
+            }
+
+            if (index > PanelFrameHost.Children.Count) index = PanelFrameHost.Children.Count;
+            PanelFrameHost.Children.Insert(index, card.Root);
+        }
+
+        private void EnsureFrameExpireTimer()
+        {
+            if (_frameExpireTimer != null) return;
+
+            _frameExpireTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _frameExpireTimer.Tick += FrameExpireTick;
+            _frameExpireTimer.Start();
+        }
+
+        private void FrameExpireTick(object sender, EventArgs e)
+        {
+            if (PanelFrameHost == null) return;
+
+            long now = Environment.TickCount64;
+
+            for (int i = _frameRows.Count - 1; i >= 0; i--)
+            {
+                var row = _frameRows[i];
+                if (now < row.ExpireTicks) continue;
+
+                row.Card.Children.Children.Remove(row.Row);
+                _frameRows.RemoveAt(i);
+            }
+
+            foreach (var pair in new List<KeyValuePair<uint, PanelFrameCard>>(_frameCards))
+            {
+                var card = pair.Value;
+                if (card.TransientUntil == 0 || now < card.TransientUntil) continue;
+
+                PanelFrameHost.Children.Remove(card.Root);
+                _frameCards.Remove(pair.Key);
+            }
+        }
+
+        private static PanelFrameCard CreateFrameCard(MessageDef message)
+        {
+            var title = new TextBlock
+            {
+                Text = message.IdText,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold
+            };
+
+            var caption = new TextBlock
+            {
+                Text = message.Name,
+                FontSize = 11,
+                Foreground = FrameZeroForeground,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+
+            var data = new TextBlock
+            {
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12,
+                Margin = new Thickness(0, 4, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            };
+
+            var children = new StackPanel();
+
+            var stack = new StackPanel();
+            stack.Children.Add(title);
+            stack.Children.Add(caption);
+            stack.Children.Add(data);
+            stack.Children.Add(children);
+
+            var root = new Border
+            {
+                BorderBrush = FrameCardBorderCycle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(0, 0, 0, 8),
+                Background = Brushes.White,
+                Child = stack
+            };
+
+            return new PanelFrameCard
+            {
+                Id = message.Id,
+                Root = root,
+                Caption = caption,
+                Data = data,
+                Children = children
+            };
+        }
+
+        /// <summary>该 ID 下面的一条点击事件行（5 秒后消失）。</summary>
+        private static FrameworkElement CreateFrameRow(string label, byte[] payload)
+        {
+            var head = new TextBlock
+            {
+                Text = "↳ " + label,
+                FontSize = 11,
+                Foreground = FrameModifiedForeground,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+
+            var data = new TextBlock
+            {
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11,
+                Margin = new Thickness(0, 2, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            };
+            SetFrameData(data, payload);
+
+            var stack = new StackPanel();
+            stack.Children.Add(head);
+            stack.Children.Add(data);
+
+            return new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(0xF6, 0xF9, 0xFF)),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(6, 3, 6, 3),
+                Margin = new Thickness(0, 5, 0, 0),
+                Child = stack
+            };
+        }
+
+        /// <summary>把数据字节写成十六进制，非 0 字节（也就是被置位的位所在字节）标蓝。</summary>
+        private static void SetFrameData(TextBlock target, byte[] payload)
+        {
+            target.Inlines.Clear();
+
+            for (int i = 0; i < payload.Length; i++)
+            {
+                var run = new Run(payload[i].ToString("X2"));
+
+                if (payload[i] != 0)
+                {
+                    run.Foreground = FrameModifiedForeground;
+                    run.Background = FrameModifiedBackground;
+                    run.FontWeight = FontWeights.SemiBold;
+                }
+                else
+                {
+                    run.Foreground = FrameZeroForeground;
+                }
+
+                target.Inlines.Add(run);
+                if (i < payload.Length - 1) target.Inlines.Add(new Run(" "));
+            }
+        }
+
+        private void ClearPanelFrameDisplay()
+        {
+            _frameCards.Clear();
+            _frameRows.Clear();
+            _panelClickLog.Clear();
+
+            if (PanelFrameHost != null) PanelFrameHost.Children.Clear();
+        }
+
+        /// <summary>按当前 tab 页重新收集报文（该页涉及到的所有 ID）。</summary>
+        private void RebuildCurrentPageMessages()
+        {
+            _panelMessages.Clear();
+
+            var seen = new HashSet<uint>();
+            foreach (var item in CurrentPageItems())
+            {
+                if (item == null || item.TargetMessage == null) continue;
+                if (!seen.Add(item.TargetMessage.Id)) continue;
+                _panelMessages.Add(item.TargetMessage);
+            }
+
+            EnsurePanelCycleTimer();
+        }
+
+        /// <summary>切换 tab 页：上一页停掉，新页按当前开始/停止状态重新起算（全 0）。</summary>
+        private void OnPanelPageChanged(int index)
+        {
+            _panelPageIndex = index < 0 ? 0 : index;
+
+            _panelHold.Clear();
+            _panelToggle.Clear();
+            _panelPulse.Clear();
+            _panelReset.Clear();
+            _panelNextDue.Clear();
+            ClearPanelFrameDisplay();
+
+            RebuildCurrentPageMessages();
+
+            foreach (var message in _panelMessages)
+            {
+                var shadow = GetPanelShadow(message);
+                Array.Clear(shadow, 0, shadow.Length);
+            }
+
+            ApplyPanelVisuals();
+
+            Status("当前页 " + (_panelPageIndex + 1) + "：" + _panelMessages.Count + " 个报文 · "
+                   + (_panelRunning ? "按周期发送中" : "未开始（点“开始”后发送）"));
+        }
+
+        private void EnsurePanelCycleTimer()
+        {
+            if (_panelCycleTimer != null) return;
+
+            _panelCycleTimer = new DispatcherTimer();
+            _panelCycleTimer.Interval = TimeSpan.FromMilliseconds(20);
+            _panelCycleTimer.Tick += PanelCycleTick;
+            _panelCycleTimer.Start();
+        }
+
+        /// <summary>定时器：开始状态下当前页所有报文按各自周期发；复位期间按 5 帧全 1 / 5 帧全 0 发。</summary>
+        private void PanelCycleTick(object sender, EventArgs e)
+        {
+            if (_panelMessages.Count == 0) return;
+
+            var device = _device;
+            if (device == null || !device.IsOpen) return;
+
+            long now = Environment.TickCount64;
+
+            foreach (var message in _panelMessages)
+            {
+                PanelResetPlan reset;
+                bool resetting = _panelReset.TryGetValue(message.Id, out reset);
+
+                if (!resetting && !_panelRunning) continue;
+
+                long due;
+                if (_panelNextDue.TryGetValue(message.Id, out due) && now < due) continue;
+
+                SendPanelFrame(message, resetting ? reset : null);
+
+                if (!resetting) continue;
+
+                if (reset.HighRemain > 0) reset.HighRemain--;
+                else if (reset.LowRemain > 0) reset.LowRemain--;
+
+                if (reset.HighRemain <= 0 && reset.LowRemain <= 0) _panelReset.Remove(message.Id);
+            }
+        }
+
+        /// <summary>开始 / 停止（同一个按钮切换）。</summary>
+        private void BtnPanelPause_Click(object sender, RoutedEventArgs e)
+        {
+            if (_panelRunning) StopPanelSending(); else StartPanelSending();
+        }
+
+        /// <summary>开始：当前页所有报文从全 0 起算，按各自 cycle_ms 周期发送。</summary>
+        private void StartPanelSending()
+        {
+            if (_panelConfig == null)
+            {
+                Status("还没有载入面板");
+                return;
+            }
+
+            var device = _device;
+            if (device == null || !device.IsOpen)
+            {
+                Status("请先在上方设备栏点击 Attach 连接设备");
+                return;
+            }
+
+            _panelRunning = true;
+
+            _panelHold.Clear();
+            _panelToggle.Clear();
+            _panelPulse.Clear();
+            _panelReset.Clear();
+            _panelNextDue.Clear();
+            ClearPanelFrameDisplay();
+
+            foreach (var message in _panelMessages)
+            {
+                var shadow = GetPanelShadow(message);
+                Array.Clear(shadow, 0, shadow.Length);
+                ShowPanelFrame(message, shadow); // 开始后立刻把当前页所有 ID 都列出来（全 0）
+            }
+
+            ApplyPanelVisuals();
+            UpdatePanelPauseButton();
+
+            Status("已开始：当前页 " + _panelMessages.Count + " 个报文按各自周期持续发送（全 0）");
+        }
+
+        /// <summary>停止：不再发送任何报文，长按 / 锁存 / 脉冲状态全部清回 0。</summary>
+        private void StopPanelSending()
+        {
+            _panelRunning = false;
+
+            _panelHold.Clear();
+            _panelToggle.Clear();
+            _panelPulse.Clear();
+            _panelReset.Clear();
+            _panelNextDue.Clear();
+
+            ClearPanelFrameDisplay();
+            ApplyPanelVisuals();
+            UpdatePanelPauseButton();
+
+            Status("已停止：当前页所有报文停止发送，按钮状态清回 0");
+        }
+
+        private void UpdatePanelPauseButton()
+        {
+            if (BtnPanelPause != null) BtnPanelPause.Content = _panelRunning ? "停止" : "开始";
+        }
+
+        // ---------------- 面板说明浮层（点“?”显示，鼠标离开 3 秒自动收起） ----------------
+
+        private DispatcherTimer _panelHelpTimer;
+
+        private void BtnPanelHelp_Click(object sender, RoutedEventArgs e)
+        {
+            PanelHelpPopup.IsOpen = !PanelHelpPopup.IsOpen;
+        }
+
+        private void PanelHelp_MouseEnter(object sender, MouseEventArgs e)
+        {
+            if (_panelHelpTimer != null) _panelHelpTimer.Stop();
+        }
+
+        private void PanelHelp_MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (_panelHelpTimer == null)
+            {
+                _panelHelpTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                _panelHelpTimer.Tick += delegate
+                {
+                    _panelHelpTimer.Stop();
+                    PanelHelpPopup.IsOpen = false;
+                };
+            }
+
+            _panelHelpTimer.Stop();
+            _panelHelpTimer.Start();
+        }
+
+        private void PanelHelpPopup_Closed(object sender, EventArgs e)
+        {
+            if (_panelHelpTimer != null) _panelHelpTimer.Stop();
+        }
+
+        /// <summary>全部复位：每个报文先发 5 帧全 1，再发 5 帧全 0；开始状态下之后继续按周期发 0。</summary>
+        private void BtnPanelReset_Click(object sender, RoutedEventArgs e)
+        {
+            if (_panelMessages.Count == 0)
+            {
+                Status("还没有载入面板");
+                return;
+            }
+
+            var device = _device;
+            if (device == null || !device.IsOpen)
+            {
+                Status("请先在上方设备栏点击 Attach 连接设备");
+                return;
+            }
+
+            _panelHold.Clear();
+            _panelToggle.Clear();
+            _panelPulse.Clear();
+            _panelNextDue.Clear();
+            _panelReset.Clear();
+
+            foreach (var message in _panelMessages)
+            {
+                _panelReset[message.Id] = new PanelResetPlan { HighRemain = 5, LowRemain = 5 };
+                _panelNextDue[message.Id] = Environment.TickCount64;
+            }
+
+            ApplyPanelVisuals();
+
+            Status("已开始复位：" + _panelMessages.Count + " 个报文各发 5 帧全 1、再 5 帧全 0"
+                   + (_panelRunning ? "，之后继续按周期发送" : "，发完自动停住"));
+        }
+
+        /// <summary>保存“哪几个按钮在周期发送”这个组合到 panel_state.json。</summary>
+        private void BtnPanelSaveState_Click(object sender, RoutedEventArgs e)
+        {
+            if (_panelConfig == null)
+            {
+                Status("还没有载入面板");
+                return;
+            }
+
+            var state = new PanelStateFile();
+            state.SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            state.Panel = string.IsNullOrEmpty(_panelPath) ? string.Empty : Path.GetFileName(_panelPath);
+
+            foreach (var item in CurrentPageItems())
+            {
+                if (item == null || item.TargetMessage == null || item.TargetSignal == null) continue;
+
+                int remain;
+                bool hold = _panelHold.TryGetValue(item, out remain);
+                bool toggle = _panelToggle.Contains(item);
+                if (!hold && !toggle) continue;
+
+                state.Items.Add(new PanelStateItem
+                {
+                    Label = item.Label,
+                    CanId = item.TargetMessage.IdText,
+                    Signal = item.SignalName,
+                    Mode = hold ? "hold" : "toggle",
+                    Remain = hold ? remain : 0
+                });
+            }
+
+            try
+            {
+                File.WriteAllText(PanelStatePath, JsonSerializer.Serialize(state, JsonIndented), Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                Status("保存面板状态失败：" + ex.Message);
+                return;
+            }
+
+            Status(state.Items.Count == 0
+                ? "已保存面板状态：当前没有周期发送的按钮（存成空组合）"
+                : "已保存面板状态：" + state.Items.Count + " 个周期发送按钮 → panel_state.json");
+        }
+
+        /// <summary>读取 panel_state.json，把里面记录的按钮恢复成周期发送。</summary>
+        private void BtnPanelLoadState_Click(object sender, RoutedEventArgs e)
+        {
+            if (_panelConfig == null)
+            {
+                Status("还没有载入面板");
+                return;
+            }
+
+            if (!File.Exists(PanelStatePath))
+            {
+                Status("没有找到 panel_state.json：先点“保存状态”存一份");
+                return;
+            }
+
+            PanelStateFile state;
+            try
+            {
+                state = JsonSerializer.Deserialize<PanelStateFile>(File.ReadAllText(PanelStatePath));
+            }
+            catch (Exception ex)
+            {
+                Status("面板状态读取失败：" + ex.Message);
+                return;
+            }
+
+            if (state == null || state.Items == null)
+            {
+                Status("panel_state.json 格式不对（应该是 items 组合列表）");
+                return;
+            }
+
+            _panelHold.Clear();
+            _panelToggle.Clear();
+            _panelPulse.Clear();
+            _panelReset.Clear();
+            _panelNextDue.Clear();
+            ClearPanelFrameDisplay();
+
+            int applied = 0;
+            int missing = 0;
+
+            foreach (var saved in state.Items)
+            {
+                var item = FindPanelItem(saved);
+                if (item == null) { missing++; continue; }
+
+                if (string.Equals(saved.Mode, "hold", StringComparison.OrdinalIgnoreCase))
+                {
+                    _panelHold[item] = saved.Remain > 0 ? saved.Remain : HoldFrames;
+                }
+                else
+                {
+                    _panelToggle.Add(item);
+                }
+
+                applied++;
+            }
+
+            ApplyPanelVisuals();
+
+            Status("已载入面板状态：" + applied + " 个按钮"
+                   + (missing > 0 ? "（" + missing + " 个在当前页找不到）" : string.Empty)
+                   + (_panelRunning ? "，已按状态发送" : "，点“开始”后生效"));
+        }
+
+        /// <summary>按保存下来的 报文 ID + 信号名 找回面板按钮。</summary>
+        private PanelItem FindPanelItem(PanelStateItem saved)
+        {
+            if (saved == null) return null;
+
+            uint id;
+            if (!TryParseHexUInt(saved.CanId, out id)) return null;
+
+            foreach (var item in CurrentPageItems())
+            {
+                if (item == null || item.TargetMessage == null || item.TargetSignal == null) continue;
+                if (item.TargetMessage.Id != id) continue;
+
+                var name = string.IsNullOrEmpty(saved.Signal) ? item.SignalName : saved.Signal;
+                if (string.Equals(item.SignalName, name, StringComparison.OrdinalIgnoreCase)) return item;
+            }
+
+            return null;
+        }
+
+        /// <summary>按影子数据和通道组一帧面板报文。</summary>
         private CanFrame BuildPanelFrame(MessageDef message, byte[] payload, bool extended)
         {
             return new CanFrame
@@ -2932,7 +3647,7 @@ namespace CanStudio
             };
         }
 
-        /// <summary>取该报文的影子数据；首次使用时按设置从最新接收帧取底。</summary>
+        /// <summary>取该报文的影子数据（全 0 起算，按钮只改自己那几位）。</summary>
         private byte[] GetPanelShadow(MessageDef message)
         {
             byte[] payload;
@@ -2942,130 +3657,8 @@ namespace CanStudio
             }
 
             payload = new byte[message.Dlc];
-
-            if (ChkSeedFromRx.IsChecked == true)
-            {
-                for (int i = _rxBuffer.Count - 1; i >= 0; i--)
-                {
-                    var frame = _rxBuffer[i];
-                    if (frame.Id != message.Id || frame.Data == null) continue;
-
-                    Array.Copy(frame.Data, payload, Math.Min(message.Dlc, frame.Data.Length));
-                    break;
-                }
-            }
-
             _panelShadow[message.Id] = payload;
             return payload;
-        }
-
-        /// <summary>按影子数据把某个按钮的“当前值”刷新到界面上。</summary>
-        private void RefreshPanelVisual(PanelItem item)
-        {
-            if (item == null || item.TargetSignal == null || item.TargetMessage == null) return;
-
-            Button button;
-            if (!_panelButtons.TryGetValue(item, out button)) return;
-
-            byte[] payload;
-            if (!_panelShadow.TryGetValue(item.TargetMessage.Id, out payload) || payload == null)
-            {
-                PanelBuilder.ShowValue(button, item, item.OffValue);
-                return;
-            }
-
-            long raw = SignalCodec.Decode(payload, item.TargetSignal);
-            PanelBuilder.ShowValue(button, item, SignalCodec.RawToPhysical(item.TargetSignal, raw));
-        }
-
-        /// <summary>刷新所有按钮的当前值显示（复位、载入状态、重新载入面板后用）。</summary>
-        private void RefreshAllPanelVisuals()
-        {
-            var config = _panelConfig;
-            if (config == null || !config.IsCanvas) return;
-
-            foreach (var item in config.Buttons) RefreshPanelVisual(item);
-        }
-
-        /// <summary>按下 / 松开（或翻转）时写入信号并立即发送一帧。</summary>
-        private void PanelSend(PanelItem item, bool on, bool armCycle = true)
-        {
-            if (item == null) return;
-            PanelSend(item, on ? item.OnValue : item.OffValue, true, armCycle);
-        }
-
-        /// <summary>写入指定物理值并发送一帧。</summary>
-        private void PanelSend(PanelItem item, double physical)
-        {
-            if (item == null) return;
-            PanelSend(item, physical, true, true);
-        }
-
-        /// <summary>只把值写进影子数据，不发帧（等周期帧带出去）。</summary>
-        private void PanelWrite(PanelItem item, bool on)
-        {
-            if (item == null) return;
-            PanelSend(item, on ? item.OnValue : item.OffValue, false, false);
-        }
-
-        private void PanelSend(PanelItem item, double physical, bool transmit, bool armCycle)
-        {
-            if (item == null) return;
-
-            var device = _device;
-            if (device == null || !device.IsOpen)
-            {
-                Status("请先在上方设备栏点击 Attach 连接设备");
-                return;
-            }
-
-            // 旧分组格式：固定字节直接发送
-            if (item.TargetSignal == null || item.TargetMessage == null)
-            {
-                if (!transmit || item.Payload == null) return;
-
-                var legacy = new CanFrame
-                {
-                    Time = DateTime.Now,
-                    Channel = item.ChannelIndex,
-                    Dir = "TX",
-                    Extended = item.IsExtended,
-                    Remote = false,
-                    Id = item.FrameId,
-                    Data = (byte[])item.Payload.Clone(),
-                    Dlc = item.Payload.Length
-                };
-
-                if (TransmitFrame(legacy, true, FrameSource.Manual))
-                {
-                    Status("已发送 " + item.Label + " · " + PanelBuilder.DescribeFrame(item));
-                }
-                return;
-            }
-
-            var signal = item.TargetSignal;
-            var message = item.TargetMessage;
-            long raw = SignalCodec.PhysicalToRaw(signal, physical);
-
-            var payload = GetPanelShadow(message);
-            SignalCodec.Encode(payload, signal, raw);
-
-            // 把当前值显示回按钮上（高亮 + 数值）
-            RefreshPanelVisual(item);
-
-            if (!transmit) return;
-
-            var frame = BuildPanelFrame(message, payload, item.IsExtended);
-
-            if (TransmitFrame(frame, true, FrameSource.Manual))
-            {
-                // 状态变化这一帧已经发出，下一周期从此刻重新计时，并按“次数”重新计数
-                _panelNextDue[message.Id] = Environment.TickCount64 + PanelInterval(message);
-                if (armCycle) ArmPanelCycle(message, true);
-
-                Status("面板发送 " + item.Label + " · " + signal.Name + "=" + raw +
-                       "（" + physical.ToString("0.###") + "）· " + message.IdText + " " + SignalCodec.ToHexText(payload));
-            }
         }
 
         // ---------------- 解析工具 ----------------

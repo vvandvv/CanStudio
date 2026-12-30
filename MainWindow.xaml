@@ -401,17 +401,26 @@
       <!-- ================= 控制面板 ================= -->
       <TabItem Header="控制面板">
         <Grid Margin="14">
-          <DockPanel>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="4*"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="1*" MinWidth="220"/>
+          </Grid.ColumnDefinitions>
+
+          <DockPanel Grid.Column="0">
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
               <Button x:Name="BtnLoadPanel" Content="载入面板…" Width="104" Click="BtnLoadPanel_Click"/>
-              <Button x:Name="BtnReloadPanel" Content="重新载入" Width="88" Margin="8,0,0,0"
-                      Click="BtnReloadPanel_Click" IsEnabled="False"/>
               <Button x:Name="BtnLoadSignals" Content="载入信号库…" Width="112" Margin="8,0,0,0"
                       Click="BtnLoadSignals_Click"/>
               <TextBlock x:Name="TxtSignalPath" Text="未载入信号库" VerticalAlignment="Center"
                          Margin="10,0,0,0" Foreground="#FF6B7280" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="TxtPanelPath" Text="尚未载入面板" VerticalAlignment="Center"
                          Margin="14,0,0,0" Foreground="#FF374151" TextTrimming="CharacterEllipsis"/>
+              <Button x:Name="BtnReloadPanel" Content="刷新界面" Width="88" Margin="10,0,0,0"
+                      Click="BtnReloadPanel_Click" IsEnabled="False"
+                      ToolTip="重新读取面板和信号库文件，刷新按钮与发送内容（改完 json 不用重开程序）"/>
+              <Button x:Name="BtnPanelHelp" Content="?" Width="26" Margin="10,0,0,0" Height="24" FontSize="13"
+                      Click="BtnPanelHelp_Click" ToolTip="面板发送规则说明"/>
             </WrapPanel>
 
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -420,41 +429,66 @@
                 <ComboBoxItem Content="CH1"/>
                 <ComboBoxItem Content="CH2"/>
               </ComboBox>
-              <TextBlock Text="发送方式" VerticalAlignment="Center" Margin="14,0,6,0"/>
-              <ComboBox x:Name="CmbHoldMode" Width="196" SelectedIndex="1" SelectionChanged="PanelOption_Changed">
-                <ComboBoxItem Content="单次（只在按键时发）"/>
-                <ComboBoxItem Content="周期发送（空闲也按周期发）"/>
-              </ComboBox>
-              <TextBlock Text="周期 ms" VerticalAlignment="Center" Margin="14,0,6,0"/>
-              <TextBox x:Name="TxtHoldInterval" Width="58" Text="200" VerticalContentAlignment="Center"
-                       TextChanged="PanelOption_Changed" ToolTip="信号库里没写 cycle_ms 时，用这个周期"/>
-              <TextBlock Text="次数" VerticalAlignment="Center" Margin="14,0,6,0"/>
-              <TextBox x:Name="TxtCycleCount" Width="50" Text="0" VerticalContentAlignment="Center"
-                       ToolTip="按一次键后该帧总共发几帧（含按下这一帧）。0 = 一直发；填 5、周期 200ms，就是按一次共发 5 帧约 1 秒，发完自动停，再按键重新开始"/>
-              <Button x:Name="BtnPanelStop" Content="停止" Width="56" Margin="10,0,0,0" Height="24" FontSize="12"
-                      Click="BtnPanelStop_Click" ToolTip="停止面板周期帧（再按任意键或点“开始”恢复）"/>
-              <Button x:Name="BtnPanelStart" Content="开始" Width="56" Margin="6,0,0,0" Height="24" FontSize="12"
-                      Click="BtnPanelStart_Click" ToolTip="恢复面板周期帧发送"/>
-              <Button x:Name="BtnPanelReset" Content="复位全 0" Width="76" Margin="6,0,0,0" Height="24" FontSize="12"
-                      Click="BtnPanelReset_Click" ToolTip="把所有面板报文清零并各发一帧（相当于把按键都松开）"/>
+              <Button x:Name="BtnPanelPause" Content="开始" Width="64" Margin="14,0,0,0" Height="24" FontSize="12"
+                      Click="BtnPanelPause_Click" ToolTip="开始：当前页所有报文按各自 cycle_ms 周期从全 0 起持续发送；再点一次（停止）停发并把按钮状态清回 0"/>
+              <Button x:Name="BtnPanelReset" Content="全部复位" Width="76" Margin="6,0,0,0" Height="24" FontSize="12"
+                      Click="BtnPanelReset_Click" ToolTip="每个报文先发 5 帧全 1，再发 5 帧全 0；开始状态下之后继续按周期发 0，停止状态下发完就停"/>
               <Button x:Name="BtnPanelSaveState" Content="保存状态" Width="76" Margin="10,0,0,0" Height="24" FontSize="12"
-                      Click="BtnPanelSaveState_Click" ToolTip="把当前所有面板报文的数据存到 panel_state.json"/>
+                      Click="BtnPanelSaveState_Click" ToolTip="把当前页正在长按 / 已锁存的按钮组合存到 panel_state.json"/>
               <Button x:Name="BtnPanelLoadState" Content="载入状态" Width="76" Margin="6,0,0,0" Height="24" FontSize="12"
-                      Click="BtnPanelLoadState_Click" ToolTip="读回 panel_state.json 里的状态并各发一帧"/>
-              <CheckBox x:Name="ChkSeedFromRx" Content="以最新接收帧为底" VerticalAlignment="Center"
-                        Margin="16,0,0,0" IsChecked="True" Checked="PanelOption_Changed" Unchecked="PanelOption_Changed"/>
+                      Click="BtnPanelLoadState_Click" ToolTip="读回 panel_state.json 里的按钮组合并恢复长按 / 锁存状态"/>
+              <TextBlock Text="单次帧数" VerticalAlignment="Center" Margin="14,0,6,0"/>
+              <ComboBox x:Name="CmbSingleFrames" Width="56" SelectedIndex="0"
+                        ToolTip="单次触发持续几个周期帧：置位后到帧数发完自动回 0">
+                <ComboBoxItem Content="1"/>
+                <ComboBoxItem Content="3"/>
+                <ComboBoxItem Content="5"/>
+              </ComboBox>
+              <TextBlock Text="长按帧数" VerticalAlignment="Center" Margin="14,0,6,0"/>
+              <ComboBox x:Name="CmbHoldFrames" Width="70" SelectedIndex="0"
+                        ToolTip="长按一次持续几个周期帧：发满自动弹起；选“不限”则一直发到再点一次">
+                <ComboBoxItem Content="100"/>
+                <ComboBoxItem Content="200"/>
+                <ComboBoxItem Content="300"/>
+                <ComboBoxItem Content="400"/>
+                <ComboBoxItem Content="500"/>
+                <ComboBoxItem Content="不限"/>
+              </ComboBox>
             </WrapPanel>
 
-            <Border DockPanel.Dock="Top" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA"
-                    BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
-              <TextBlock TextWrapping="Wrap" LineHeight="21" Foreground="#FF4B5563"
-                         Text="面板 JSON 只描述“按哪个键、改哪个信号”，信号在报文里的位置由信号库 JSON 提供。发送按 GX26 协议来：默认“周期发送”，按报文周期（信号库 cycle_ms，GX26 是 200ms）持续发送当前状态帧，和真实开关模块一样一直挂在总线上。按下写 1（短按，只发一帧），按住满 1s 自动换成 2（长按，按住期间持续发送），松开回 0；短按那一帧的 1 会占满一个报文周期再回 0，避免一闪而过 ECU 没采到。“次数”是按一次键后该帧总共发几帧（含按下这一帧，0 = 一直发）：填 5、周期 200ms，就是按一次共发 5 帧约 1 秒，发完自动停，再按一次重新开始；想随时打断就点“停止”，点“开始”恢复，“复位全 0”把所有面板报文清零各发一帧。周期帧不回显不录制，只有状态变化那一帧进接收列表并录制。未在信号库里找到的信号，对应按钮会置灰。发送前请先在上方设备栏 Attach。"/>
-            </Border>
+            <Popup x:Name="PanelHelpPopup" PlacementTarget="{Binding ElementName=BtnPanelHelp}" Placement="Bottom"
+                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" Closed="PanelHelpPopup_Closed">
+              <Border Background="#FFFFFFFF" BorderBrush="#FFDDE3EA" BorderThickness="1" CornerRadius="8"
+                      Padding="14,12" MaxWidth="640" Margin="0,4,0,0"
+                      MouseEnter="PanelHelp_MouseEnter" MouseLeave="PanelHelp_MouseLeave">
+                <Border.Effect>
+                  <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.18"/>
+                </Border.Effect>
+                <StackPanel>
+                  <TextBlock Text="面板发送规则" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6"/>
+                  <TextBlock TextWrapping="Wrap" LineHeight="21" Foreground="#FF4B5563"
+                             Text="载入面板后不会自动发帧。点“开始”后，当前页涉及到的所有报文按各自在信号库里定义的 cycle_ms 周期（没写就 200ms）、以全 0 起持续发送；再点一次“停止”就停发，并把长按/锁存状态清回 0。按钮的触发方式由面板定义：单次 = 从该报文下一个周期帧开始置位，发满“单次帧数”（1/3/5）帧后自动回 0；长按 = 从下一个周期帧开始置位，发满“长按帧数”（100~500 或不限）后自动弹起，中途再点一次可立即松开；toggle = 值被锁存，之后每帧都带这个值，再点一次恢复原值。同一报文的多个按钮合并成一帧发送（各占各自的位），一个报文只走一个周期。“全部复位”给每个报文先发 5 帧全 1、再发 5 帧全 0；开始状态下之后继续按周期发 0，停止状态下发完就停。“保存/载入状态”存的是当前页正在长按 / 已锁存的按钮组合。未绑信号的固定帧按钮点一次直接发一帧，不受开始/停止管理。周期帧不回显不录制，复位帧会回显并录制。未在信号库里找到的信号，对应按钮会置灰。发送前请先在上方设备栏 Attach。"/>
+                </StackPanel>
+              </Border>
+            </Popup>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
               <StackPanel x:Name="PanelHost" Margin="2,0,2,0"/>
             </ScrollViewer>
           </DockPanel>
+
+          <Border Grid.Column="2" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA" BorderThickness="1"
+                  CornerRadius="6" Padding="10">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Text="正在发送的帧" FontWeight="SemiBold" FontSize="13"
+                         Margin="0,0,0,8"/>
+              <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="11" Foreground="#FF9CA3AF"
+                         Margin="0,8,0,0" Text="点“开始”后当前页所有 ID 都显示在这里（按 ID 排序）；每次点击的事件行挂在该 ID 下面，5 秒后消失。被置位的字节标蓝。"/>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="PanelFrameHost"/>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
         </Grid>
       </TabItem>
 
