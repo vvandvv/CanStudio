@@ -575,6 +575,90 @@
         </Grid>
       </TabItem>
 
+      <!-- ================= 标定参数 ================= -->
+      <TabItem Header="标定参数">
+        <Grid Margin="14">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="104"/>
+          </Grid.RowDefinitions>
+
+          <Border Grid.Row="0" Background="#FFFFFFFF" BorderBrush="#FFDDE3EA"
+                  BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <WrapPanel>
+              <TextBlock Text="通道" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <ComboBox x:Name="CmbCalChannel" Width="90" Margin="0,0,14,0" VerticalAlignment="Center"/>
+
+              <TextBlock Text="请求 ID" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <TextBox x:Name="TxtCalTxId" Text="18DA17F9" Width="110" FontFamily="Consolas" Margin="0,0,14,0"/>
+
+              <TextBlock Text="响应 ID" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <TextBox x:Name="TxtCalRxId" Text="18DAF917" Width="110" FontFamily="Consolas" Margin="0,0,10,0"/>
+
+              <CheckBox x:Name="ChkCalExt" Content="扩展帧" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+
+              <TextBlock Text="工具 ID" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <TextBox x:Name="TxtCalToolId" Text="F1" Width="46" FontFamily="Consolas" Margin="0,0,14,0"/>
+
+              <TextBlock Text="超时" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <TextBox x:Name="TxtCalTimeout" Text="300" Width="56" FontFamily="Consolas" Margin="0,0,4,0"/>
+              <TextBlock Text="ms" VerticalAlignment="Center" Margin="0,0,14,0"/>
+
+              <TextBlock Text="密钥组" VerticalAlignment="Center" Margin="0,0,4,0"/>
+              <ComboBox x:Name="CmbCalKeySet" Width="150" VerticalAlignment="Center"/>
+            </WrapPanel>
+          </Border>
+
+          <WrapPanel Grid.Row="1" Margin="0,10,0,8">
+            <Button x:Name="BtnCalUnlock" Content="一键解锁" Width="96" Height="28" Padding="8,3" Margin="0,0,8,0"
+                    Click="BtnCalUnlock_Click" ToolTip="10 03 进扩展会话 → 27 07 取种子 → TEA 算密钥 → 27 08 解锁（level 7）"/>
+            <Button x:Name="BtnCalImport" Content="导入标定表…" Width="110" Height="28" Padding="8,3" Margin="0,0,8,0"
+                    Click="BtnCalImport_Click"/>
+            <Button x:Name="BtnCalReadAll" Content="读取全部" Width="90" Height="28" Padding="8,3" Margin="0,0,8,0"
+                    Click="BtnCalReadAll_Click"/>
+            <Button x:Name="BtnCalReadSel" Content="读取选中" Width="90" Height="28" Padding="8,3" Margin="0,0,8,0"
+                    Click="BtnCalReadSelected_Click"/>
+            <Button x:Name="BtnCalWrite" Content="写入选中" Width="90" Height="28" Padding="8,3" Margin="0,0,8,0"
+                    Click="BtnCalWrite_Click" ToolTip="2E 写“写入值”，写完自动回读校验；写入值留空则改用当前值"/>
+            <Button x:Name="BtnCalStop" Content="停止" Width="70" Height="28" Padding="8,3" Margin="0,0,8,0"
+                    Click="BtnCalStop_Click" IsEnabled="False"/>
+            <TextBlock x:Name="TxtCalHint" VerticalAlignment="Center" Foreground="#FF6B7280"
+                       Text="先点“一键解锁”，再读取/写入"/>
+          </WrapPanel>
+
+          <DataGrid Grid.Row="2" x:Name="DgvCalParams" AutoGenerateColumns="False" IsReadOnly="False"
+                    CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                    GridLinesVisibility="Horizontal" AlternatingRowBackground="#FFF7F9FB"
+                    SelectionMode="Extended" SelectionUnit="FullRow" FontFamily="Microsoft YaHei UI"
+                    BorderBrush="#FFDDE3EA" BorderThickness="1" RowHeight="26">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="组" Binding="{Binding Group}" Width="110" IsReadOnly="True"/>
+              <DataGridTextColumn Header="DID" Binding="{Binding DidText}" Width="62" IsReadOnly="True"/>
+              <DataGridTextColumn Header="参数名" Binding="{Binding Name}" Width="230" IsReadOnly="True"/>
+              <DataGridTextColumn Header="类型" Binding="{Binding DataType}" Width="62" IsReadOnly="True"/>
+              <DataGridTextColumn Header="默认值" Binding="{Binding DefaultValue}" Width="96" IsReadOnly="True"/>
+              <DataGridTextColumn Header="当前值" Binding="{Binding CurrentText}" Width="170" IsReadOnly="True"
+                                  FontFamily="Consolas"/>
+              <DataGridTextColumn Header="写入值" Binding="{Binding WritableValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                  Width="150" FontFamily="Consolas"/>
+              <DataGridTextColumn Header="说明" Binding="{Binding Description}" Width="*" MinWidth="160" IsReadOnly="True"/>
+              <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="92" IsReadOnly="True"/>
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <TextBlock Grid.Row="3" x:Name="TxtCalStatus" Margin="2,6,2,6" Foreground="#FF4B5563"
+                     Text="标定表未载入：可点“导入标定表…”选择协议提供的 calibration XML"/>
+
+          <TextBox Grid.Row="4" x:Name="TxtCalLog" IsReadOnly="True" FontFamily="Consolas"
+                   AcceptsReturn="True" TextWrapping="NoWrap"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                   Background="#FF1E1F22" Foreground="#FFE6E6E6" BorderBrush="#FF2E3136" Padding="8"/>
+        </Grid>
+      </TabItem>
+
       <!-- ================= 分析仪诊断 ================= -->
       <TabItem Header="分析仪诊断">
         <Grid Margin="14">
@@ -708,7 +792,7 @@
 
             <TextBlock Text="功能" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <TextBlock TextWrapping="Wrap" LineHeight="23" Foreground="#FF4B5563"
-                       Text="设备自动枚举与 Attach/Detach · 连接参数按设备名保存在 devices 目录 · 双通道收发 · 标准/扩展/远程帧 · 单次/循环/随机间隔发送 · ID 通配符与范围过滤 · 关注帧气泡 · CSV 导出 · JSON 记录（含帧间间隔） · ISO-TP 多帧 · UDS 请求响应与 NRC 解析 · JSON 控制面板"/>
+                       Text="设备自动枚举与 Attach/Detach · 连接参数按设备名保存在 devices 目录 · 双通道收发 · 标准/扩展/远程帧 · 单次/循环/随机间隔发送 · ID 通配符与范围过滤 · 关注帧气泡 · CSV 导出 · JSON 记录（含帧间间隔） · ISO-TP 多帧 · UDS 请求响应与 NRC 解析 · 安全访问解锁与标定 DID 读写 · JSON 控制面板"/>
 
             <TextBlock Text="依赖" FontWeight="SemiBold" Margin="0,16,0,6"/>
             <TextBlock TextWrapping="Wrap" LineHeight="23" Foreground="#FF4B5563"

@@ -291,6 +291,7 @@ namespace CanStudio
 
             Closing += MainWindow_Closing;
 
+            InitCalibrationPage();
             TryAutoLoadPanelFiles();
         }
 
@@ -680,6 +681,9 @@ namespace CanStudio
 
             CmbUdsChannel.ItemsSource = options;
             if (options.Count > 0) CmbUdsChannel.SelectedIndex = 0;
+
+            CmbCalChannel.ItemsSource = options;
+            if (options.Count > 0) CmbCalChannel.SelectedIndex = 0;
         }
 
         private uint SelectedChannelIndex(ComboBox box)

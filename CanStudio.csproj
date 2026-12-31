@@ -59,6 +59,12 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+    <!-- 标定表（DID 参数清单），「标定参数」页启动时自动读取 -->
+    <Content Include="Templates\calibration.xml">
+      <Link>calibration.xml</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
     <!-- 设备配置样模板：发布到 devices\USBCAN-sample.json，需按实际设备改名/改参数 -->
     <Content Include="Templates\USBCAN-sample.json">
       <Link>devices\USBCAN-sample.json</Link>

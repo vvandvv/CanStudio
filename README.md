@@ -308,6 +308,26 @@ C:\Toolx\CanStudioApp\devices\
 
 改完保存后再启动（或重新 Attach）程序，顶部状态栏会显示“已载入设备配置：<文件名>”。
 
+### 5.6 标定表 `calibration.xml` 与安全访问（「标定参数」页）
+
+「标定参数」页直接按厂商标定工程的参数清单读/写 DID，随程序发布一份 `calibration.xml`（源自 `D760_IVI_IC_CAL_V1.0.10.xml`，269 个参数、6 组：BASE / CHECK / EOL / GEAR / FunctionBLocks / IOCtrl），启动时自动载入，也可以点「导入标定表…」换别的车型。
+
+页面默认参数就是标定工具的配置（`ProjectConfig/TVII标定专用.xml`）：
+
+| 项 | 默认值 | 说明 |
+|---|---|---|
+| 请求 / 响应 ID | `18DA17F9` / `18DAF917` | 29 位扩展帧，`18DA` + 目标 `F9` + 测试仪 `17` |
+| 波特率 | 500 kbps | 与设备通道配置一致 |
+| 会话 | `10 03` 扩展会话 | 「一键解锁」第一步 |
+| 安全访问 | `27 07` 取种子、`27 08` 送密钥 | level 7，种子 4 字节、密钥 16 字节（ISO-TP 多帧） |
+| 工具 ID | `00F1` | 算法要求密钥里带 `0x00F1` 标识 |
+
+「一键解锁」= `10 03` → `27 07` → 本地算密钥 → `27 08`。密钥算法是 **TEA-32**（厂商 `encryption.c`）：明文块 `[种子(4B) | 0x00F1xxxx | 0 | 0]`，前 8 字节与后 8 字节各用同一套 128 位密钥加密，输出 16 字节大端。level 7 密钥表 `17026870 67868467 58605A63 58585301`（level 5 编程用 `…59594A43 544A5802`，本车型 ECU 实际未启用）。
+
+读写规则：`22 DID` 读（一次只带一个 DID），`2E DID + 数据` 写（必须已解锁）；界面里“写入值”支持十进制、`0x` 十六进制、`空格分隔的十六进制字节`、`竖线分隔的字节表`（如 `0|1`）。写入后会自动回读校验，状态列显示 `写入OK` / `回读不一致` / `NRC xx`。
+
+注意：ECU 的 `S3=5s`，会话超时后会退回默认会话并重新上锁，所以「读取全部」期间每 2 秒自动补一帧 `3E 80` 保持会话；中途点「停止」会立刻中断。
+
 ---
 
 ## 6. 目录结构
@@ -317,8 +337,10 @@ CanStudio/
 ├─ CanStudio.ico            应用图标（嵌入 exe + 窗口标题栏/任务栏）
 ├─ App.xaml(.cs)            程序入口、全局异常兜底（写 crash.log）
 ├─ MainWindow.xaml(.cs)     主界面：收发页、UDS、控制面板、关于
+├─ MainWindow.Calibration.cs 「标定参数」页：27 解锁（TEA）、22 读、2E 写与回读校验
+├─ MainWindow.Diagnostics.cs 「分析仪诊断」页（板卡信息 / 环回 / 波特率侦测）
 ├─ Controls/                SendGroupPanel（发送组）、SuggestBox（带历史的输入框）
-├─ Can/                     CanFrame、CanDevice、IdFilter、PlaybackFile 等
+├─ Can/                     CanFrame、CanDevice、IdFilter、PlaybackFile、UdsClient、UdsSecurityAccess（TEA 密钥）、CalibrationParam
 ├─ Devices/                 设备描述与 USBCAN 适配（DeviceProfile 读写 devices\*.json）
 ├─ Templates/USBCAN-sample.json 设备配置示例（csproj 里 Link 到发布目录的 devices\）
 ├─ Interop/                 ControlCAN.dll P/Invoke 封装

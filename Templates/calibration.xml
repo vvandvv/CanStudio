@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project endianess="0" Item="TVII">
+    <Group Name="BASE">
+        <Parameter DID="0xFE7B" ParameterName="AD_FILTER_START_TIME" Description="ad滤波的启动时间 :0-2550" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE7C" ParameterName="BACK2ZERO_VELOCITY" Description="仪表回零速度" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE7D" ParameterName="MOTOR_RUNNING_VELOCITY" Description="电机运行速度" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE7E" ParameterName="K1" Description="AD采集K1参数(禁止修改)" DataType="uint8" Value="33" Max="" Min=""/>
+        <Parameter DID="0xFE7F" ParameterName="K2" Description="AD采集K2参数(禁止修改)" DataType="uint8" Value="43" Max="" Min=""/>
+        <Parameter DID="0xFE80" ParameterName="BACK2ZERO_TYPE" Description="回零方式的选择" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE81" ParameterName="GEARBOX_OUTPUT_RATIO_MOLECULAR" Description="变速箱输出速比的分子" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE82" ParameterName="GEARBOX_OUTPUT_RATIO_DENOMINATOR" Description="变速箱输出速比的分母" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFEB0" ParameterName="CAN_BAUDRATE" Description="低字节-can1,高字节-can2暂不支持标定;1-500k 其他-250k" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="CHECK">
+        <Parameter DID="0xFE07" ParameterName="ODO_VALUE1_CHECKSUM" Description="校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE8B" ParameterName="GEAR_CHECKSUM" Description="档位值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE83" ParameterName="METER1_CHECKSUM" Description="表一参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE84" ParameterName="METER2_CHECKSUM" Description="表二参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE85" ParameterName="METER3_CHECKSUM" Description="表三参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE86" ParameterName="METER4_CHECKSUM" Description="表四参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE87" ParameterName="METER5_CHECKSUM" Description="表五参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE88" ParameterName="METER6_CHECKSUM" Description="表六参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE89" ParameterName="METER7_CHECKSUM" Description="表七参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE8A" ParameterName="METER8_CHECKSUM" Description="表八参数值校验位" DataType="uint16" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="EOL">
+        <Parameter DID="0x0112" ParameterName="COOLANT_LEVEL_SENSOR" Description="COOLANT_LEVEL_SENSOR" DataType="uint8" Value="255" Max="" Min=""/>
+        <Parameter DID="0x0140" ParameterName="PULSE_PER_REVOLUTION" Description="PULSE_PER_REVOLUTION" DataType="uint32" Value="786646" Max="" Min=""/>
+        <Parameter DID="0x0141" ParameterName="HEADER_COEFFICIENT" Description="HEADER_COEFFICIENT" DataType="uint16" Value="797" Max="" Min=""/>
+        <Parameter DID="0x0142" ParameterName="RATIO_OF_MOLECULAR" Description="RATIO_OF_MOLECULAR" DataType="uint8" Value="1" Max="" Min=""/>
+        <Parameter DID="0x0143" ParameterName="RATIO_OF_DENOMINATOR" Description="RATIO_OF_DENOMINATOR" DataType="uint8" Value="1" Max="" Min=""/>
+        <Parameter DID="0x0144" ParameterName="LANGUAGE" Description="LANGUAGE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0145" ParameterName="POST_TREATMENT_SCHEME" Description="POST_TREATMENT_SCHEME" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0146" ParameterName="ENGINE_TYPE" Description="ENGINE_TYPE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0147" ParameterName="ENGINE_SPEED_ECONOMIC_AREA" Description="ENGINE_SPEED_ECONOMIC_AREA" DataType="uint32" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0148" ParameterName="ENGINE_SPEED_WARNING_AREA" Description="ENGINE_SPEED_WARNING_AREA" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0149" ParameterName="GEARBOX_TYPE" Description="GEARBOX_TYPE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x014A" ParameterName="ABS_EBS" Description="ABS_EBS" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x014B" ParameterName="TPMS" Description="TPMS" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x014C" ParameterName="ECAS_TYPE" Description="ECAS_TYPE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x014D" ParameterName="REATARDER" Description="REATARDER" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x014E" ParameterName="BRAKE_SHOE" Description="BRAKE_SHOE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x014F" ParameterName="ESC" Description="ESC" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0150" ParameterName="LDWS" Description="LDWS" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0151" ParameterName="PASSENGER_SAFE_BELT" Description="PASSENGER_SAFE_BELT" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0152" ParameterName="AIR_PRE_SENSOR" Description="AIR_PRE_SENSOR" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0153" ParameterName="VEHICLE_TYPE" Description="VEHICLE_TYPE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0154" ParameterName="AEBS" Description="AEBS" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0155" ParameterName="VEHICLE_EMISSTION" Description="VEHICLE_EMISSTION" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0156" ParameterName="AIR_CONDITIONER" Description="AIR_CONDITIONER" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0157" ParameterName="VEHICLE_VECU" Description="VEHICLE_VECU" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x015A" ParameterName="VEHICLE_MAINTENANCE_MILLEAGE" Description="VEHICLE_MAINTENANCE_MILLEAGE" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0x015B" ParameterName="VEHICLE_MAINTENANCE_CYCLE" Description="VEHICLE_MAINTENANCE_CYCLE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x015C" ParameterName="GEARBOX_TYPE_RATIO" Description="GEARBOX_TYPE_RATIO" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0x015D" ParameterName="DRIVE_TYPE" Description="DRIVE_TYPE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x015E" ParameterName="VEHICLE_SPEED_LIMIT" Description="VEHICLE_SPEED_LIMIT" DataType="uint8" Value="90" Max="" Min=""/>
+        <Parameter DID="0x015F" ParameterName="VEHICLE_AIR_PRESSURE_LIMIT" Description="VEHICLE_AIR_PRESSURE_LIMIT" DataType="uint32" Value="38667590" Max="" Min=""/>
+        <Parameter DID="0x0160" ParameterName="BSD" Description="BSD" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0161" ParameterName="FATIGUE_DRIVING" Description="FATIGUE_DRIVING" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0162" ParameterName="PEPS" Description="PEPS" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0163" ParameterName="GAS_BOTTLE_NUMBER" Description="GAS_BOTTLE_NUMBER" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0165" ParameterName="GAS_LEAK_SENSOR_CFG" Description="GAS_LEAK_SENSOR_CFG" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0166" ParameterName="CIOM_CFG" Description="CIOM_CFG" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0169" ParameterName="EHPS" Description="EHPS" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0191" ParameterName="TBOX" Description="TBOX" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0192" ParameterName="SPEED_LIMIT_CFG" Description="SPEED_LIMIT_CFG" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0193" ParameterName="EMERGENCY_STEERING" Description="EMERGENCY_STEERING" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0194" ParameterName="VDR_CFG" Description="VDR_CFG" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0195" ParameterName="EPB_CFG" Description="EPB配置" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0196" ParameterName="RESERVED2" Description="RESERVED2" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0197" ParameterName="RESERVED3" Description="RESERVED3" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0198" ParameterName="RESERVED4" Description="RESERVED4" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0199" ParameterName="RESERVED5" Description="RESERVED5" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x019A" ParameterName="RESERVED6" Description="RESERVED6" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x019B" ParameterName="RESERVED7" Description="RESERVED7" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="GEAR">
+        <Parameter DID="0xFE8D" ParameterName="GEAR_FLAG" Description="档位表的标志位" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE5B" ParameterName="GEAR_NO1_LOW" Description="档位第一档的低值（表9自定义） :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE5C" ParameterName="GEAR_NO2_LOW" Description="档位第二档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE5D" ParameterName="GEAR_NO3_LOW" Description="档位第三档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE5E" ParameterName="GEAR_NO4_LOW" Description="档位第四档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE5F" ParameterName="GEAR_NO5_LOW" Description="档位第五档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE60" ParameterName="GEAR_NO6_LOW" Description="档位第六档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE61" ParameterName="GEAR_NO7_LOW" Description="档位第七档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE62" ParameterName="GEAR_NO8_LOW" Description="档位第八档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE63" ParameterName="GEAR_NO9_LOW" Description="档位第九档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE64" ParameterName="GEAR_NO10_LOW" Description="档位第十档的低值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE65" ParameterName="GEAR_NO11_LOW" Description="档位第十一档的低值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE66" ParameterName="GEAR_NO12_LOW" Description="档位第十二档的低值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE67" ParameterName="GEAR_NO13_LOW" Description="档位第十三档的低值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE68" ParameterName="GEAR_NO14_LOW" Description="档位第十四档的低值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE69" ParameterName="GEAR_NO15_LOW" Description="档位第十五档的低值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE6A" ParameterName="GEAR_NO16_LOW" Description="档位第十六档的低值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE6B" ParameterName="GEAR_NO1_HIGH" Description="档位第一档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE6C" ParameterName="GEAR_NO2_HIGH" Description="档位第二档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE6D" ParameterName="GEAR_NO3_HIGH" Description="档位第三档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE6E" ParameterName="GEAR_NO4_HIGH" Description="档位第四档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE6F" ParameterName="GEAR_NO5_HIGH" Description="档位第五档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE70" ParameterName="GEAR_NO6_HIGH" Description="档位第六档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE71" ParameterName="GEAR_NO7_HIGH" Description="档位第七档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE72" ParameterName="GEAR_NO8_HIGH" Description="档位第八档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE73" ParameterName="GEAR_NO9_HIGH" Description="档位第九档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE74" ParameterName="GEAR_NO10_HIGH" Description="档位第十档的高值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE75" ParameterName="GEAR_NO11_HIGH" Description="档位第十一档的高值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE76" ParameterName="GEAR_NO12_HIGH" Description="档位第十二档的高值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE77" ParameterName="GEAR_NO13_HIGH" Description="档位第十三档的高值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE78" ParameterName="GEAR_NO14_HIGH" Description="档位第十四档的高值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE79" ParameterName="GEAR_NO15_HIGH" Description="档位第十五档的高值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE7A" ParameterName="GEAR_NO16_HIGH" Description="档位第十六档的高值 :0-65535 0" DataType="uint16" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="METER1">
+        <Parameter DID="0xFE08" ParameterName="VEHICLE_MAINTENANCE_MILLEAGE4" Description="保养里程寄存器" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE09" ParameterName="VEHSPD_PULSENUM_PERKM" Description="每公里脉冲数" DataType="uint32" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE0A" ParameterName="METER1_FLAG" Description="表一的标志位" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE12" ParameterName="METER1_MAX_ANGLE" Description="表一最大角度" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE13" ParameterName="METER1_MAX_SPEED" Description="表一最大车速" DataType="uint16" Value="140" Max="" Min=""/>
+        <Parameter DID="0xFE14" ParameterName="METER1_SAMP_PERIOD" Description="表一采样周期" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE15" ParameterName="METER1_MAX_LIMIT_FREQ_TOLERANCE" Description="表一最大限制频率容差" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE16" ParameterName="METER1_CORRECT_VALUE" Description="表一修正值 :0-255度（微步）" DataType="uint8" Value="102" Max="" Min=""/>
+        <Parameter DID="0xFE17" ParameterName="METER1_MIDDLE_POSITION_ANGLE" Description="中间位置角度值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE18" ParameterName="METER1_MIDDLE_POSITION_SPEED" Description="中间位置车速值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE19" ParameterName="METER1_WARNING_ANGLE" Description="表一报警角度" DataType="uint16" Value="18" Max="" Min=""/>
+        <Parameter DID="0xFE1A" ParameterName="METER1_PULSENUM_PERKM" Description="表一每转脉冲数" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE24" ParameterName="METER1_ZERO_POINT" Description="车速表（表一）零点 :0-255微步" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE53" ParameterName="METER1_WARNING_ANGLE_TOLERANCE" Description="表一报警角度容差" DataType="uint8" Value="31" Max="" Min=""/>
+    </Group>
+    <Group Name="METER2">
+        <Parameter DID="0xFE0B" ParameterName="METER2_FLAG" Description="表二的标志位" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE1B" ParameterName="METER2_MAX_ANGLE" Description="表二最大角度" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE1C" ParameterName="METER2_MAX_VELOCITY" Description="表二最大转速值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE1D" ParameterName="METER2_MAX_LIMIT_FREQ_TOLERANCE" Description="表二最大限制转速容差" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE1F" ParameterName="METER2_MIDDLE_POSITION_ANGLE" Description="表二中间位置角度值 :0-65535 度" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE20" ParameterName="METER2_MIDDLE_POSITION_VELOCITY" Description="表二中间位置转速值 :0-65535 转/分钟" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE21" ParameterName="METER2_WARNING_VALUE" Description="表二报警值 :0-65535 度（微步）" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE22" ParameterName="METER2_MAX_FREQ_VALUE" Description="表二最大频率值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE23" ParameterName="METER2_ZERO_POINT" Description="转速表（表二）零点 :0-255微步" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE54" ParameterName="METER2_WARNING_ANGLE_TOLERANCE" Description="表二报警角度容差" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="METER3">
+        <Parameter DID="0xFE0C" ParameterName="METER3_FLAG" Description="表三的标志位" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE25" ParameterName="METER3_RESISTANCE" Description="表三第一档的电阻值 :0-65535 欧姆" DataType="uint16" Value="0|10|20|40|51|91|180|370|400|450" Max="" Min=""/>
+        <Parameter DID="0xFE26" ParameterName="METER3_ANGLE" Description="表三第一档的角度值 :0-65535 度" DataType="uint16" Value="0|0|62|185|250|500|1000|1000|1000|65535" Max="" Min=""/>
+        <Parameter DID="0xFE27" ParameterName="METER3_REFERENCE_RESISTANCE" Description="表三参考电阻值" DataType="uint16" Value="200" Max="" Min=""/>
+        <Parameter DID="0xFE28" ParameterName="METER3_WARNING_ANGLE" Description="表三报警角度值" DataType="uint16" Value="18" Max="" Min=""/>
+        <Parameter DID="0xFE29" ParameterName="METER3_STEP_TIME" Description="表三步进时间" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE2A" ParameterName="METER3_FILTER_COEFFICIENT" Description="表三滤波系数" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE2B" ParameterName="METER3_ANGLE_FACTOR" Description="表三角度因子" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE55" ParameterName="METER3_WARNING_ANGLE_TOLERANCE" Description="表三报警角度容差" DataType="uint8" Value="31" Max="" Min=""/>
+    </Group>
+    <Group Name="METER4">
+        <Parameter DID="0xFE0D" ParameterName="METER4_FLAG" Description="表四的标志位" DataType="uint8" Value="8" Max="" Min=""/>
+        <Parameter DID="0xFE2C" ParameterName="METER4_RESISTANCE" Description="表四第一档的电阻值 :0-65535 欧姆" DataType="uint16" Value="409|409|409|409|1523|1746|2637|3305|3528|3751" Max="" Min=""/>
+        <Parameter DID="0xFE2D" ParameterName="METER4_ANGLE" Description="表四第一档的角度值 :0-65535 度" DataType="uint16" Value="0|0|0|0|500|600|1000|1300|1400|1500" Max="" Min=""/>
+        <Parameter DID="0xFE2E" ParameterName="METER4_REFERENCE_RESISTANCE" Description="表四参考电阻值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE2F" ParameterName="METER4_WARNING_ANGLE" Description="表四报警角度值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE30" ParameterName="METER4_STEP_TIME" Description="表四步进时间" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE31" ParameterName="METER4_FILTER_COEFFICIENT" Description="表四滤波系数" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE32" ParameterName="METER4_ANGLE_FACTOR" Description="表四角度因子" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE56" ParameterName="METER4_WARNING_ANGLE_TOLERANCE" Description="表四报警角度容差" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="METER5">
+        <Parameter DID="0xFE0E" ParameterName="METER5_FLAG" Description="表五的标志位" DataType="uint8" Value="8" Max="" Min=""/>
+        <Parameter DID="0xFE33" ParameterName="METER5_RESISTANCE" Description="表五第一档的电阻值 :0-65535 欧姆" DataType="uint16" Value="0|512|1024|1536|2048|2458|2867|3277|3686|4095" Max="" Min=""/>
+        <Parameter DID="0xFE34" ParameterName="METER5_ANGLE" Description="表五第一档的角度值 :0-65535 度" DataType="uint16" Value="0|45|89|134|179|215|250|286|322|357" Max="" Min=""/>
+        <Parameter DID="0xFE35" ParameterName="METER5_REFERENCE_RESISTANCE" Description="表五参考电阻值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE36" ParameterName="METER5_WARNING_ANGLE" Description="表五报警角度值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE37" ParameterName="METER5_STEP_TIME" Description="表五步进时间" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE38" ParameterName="METER5_FILTER_COEFFICIENT" Description="表五滤波系数" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE39" ParameterName="METER5_ANGLE_FACTOR" Description="表五角度因子" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE57" ParameterName="METER5_WARNING_ANGLE_TOLERANCE" Description="表五报警角度容差" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="METER6">
+        <Parameter DID="0xFE0F" ParameterName="METER6_FLAG" Description="表六的标志位" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE3A" ParameterName="METER6_RESISTANCE" Description="表六第一档的电阻值 :0-65535 千欧姆" DataType="uint16" Value="0|100|130|139|140|141|150|190|1000|5000" Max="" Min=""/>
+        <Parameter DID="0xFE3B" ParameterName="METER6_ANGLE" Description="表六第一档的角度值 :0-65535 度" DataType="uint16" Value="0|0|0|0|1|1|1|1|1|1" Max="" Min=""/>
+        <Parameter DID="0xFE3C" ParameterName="METER6_REFERENCE_RESISTANCE" Description="表六参考电阻值" DataType="uint16" Value="100" Max="" Min=""/>
+        <Parameter DID="0xFE3D" ParameterName="METER6_WARNING_ANGLE" Description="表六报警角度值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE3E" ParameterName="METER6_STEP_TIME" Description="表六步进时间" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE3F" ParameterName="METER6_FILTER_COEFFICIENT" Description="表六滤波系数" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE40" ParameterName="METER6_ANGLE_FACTOR" Description="表六角度因子" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE58" ParameterName="METER6_WARNING_ANGLE_TOLERANCE" Description="表六报警角度容差" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="METER7">
+        <Parameter DID="0xFE10" ParameterName="METER7_FLAG" Description="表七的标志位" DataType="uint8" Value="4" Max="" Min=""/>
+        <Parameter DID="0xFE41" ParameterName="METER7_RESISTANCE" Description="表七第一档的电阻值（16档长参数） :0-65535 欧姆" DataType="uint16" Value="248|436|973|1370|1991|2917|3581|4425|5498|6880|8652|10965|18041|30470|60000|65500" Max="" Min=""/>
+        <Parameter DID="0xFE42" ParameterName="METER7_ANGLE" Description="表七第一档的角度值 :0-65535 度" DataType="uint16" Value="135|115|90|80|70|60|55|50|45|40|35|30|20|10|0|0" Max="" Min=""/>
+        <Parameter DID="0xFE43" ParameterName="METER7_REFERENCE_RESISTANCE1" Description="表七参考电阻值1" DataType="uint16" Value="10000" Max="" Min=""/>
+        <Parameter DID="0xFE44" ParameterName="METER7_REFERENCE_RESISTANCE2" Description="表七参考电阻值2" DataType="uint16" Value="1000" Max="" Min=""/>
+        <Parameter DID="0xFE45" ParameterName="METER7_REFERENCE_RESISTANCE_SWITCH" Description="表七参考电阻切换阀值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE46" ParameterName="METER7_WARNING_ANGLE" Description="表七报警角度值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE47" ParameterName="METER7_STEP_TIME" Description="表七步进时间" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE48" ParameterName="METER7_FILTER_COEFFICIENT" Description="表七滤波系数" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE49" ParameterName="METER7_ANGLE_FACTOR" Description="表七角度因子" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE59" ParameterName="METER7_WARNING_ANGLE_TOLERANCE" Description="表七报警角度容差" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="METER8">
+        <Parameter DID="0xFE11" ParameterName="METER8_FLAG" Description="表八的标志位" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE4A" ParameterName="METER8_REFERENCE_RESISTANCE2" Description="表八参考电阻值2" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE4B" ParameterName="METER8_REFERENCE_RESISTANCE_SWITCH" Description="表八参考电阻切换阀值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE4C" ParameterName="METER8_RESISTANCE" Description="表八第一档的电阻值（16档长参数） :0-65535 欧姆" DataType="uint16" Value="0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0" Max="" Min=""/>
+        <Parameter DID="0xFE4D" ParameterName="METER8_ANGLE" Description="表八第一档的角度值 :0-65535 度" DataType="uint16" Value="0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0" Max="" Min=""/>
+        <Parameter DID="0xFE4E" ParameterName="METER8_REFERENCE_RESISTANCE1" Description="表八参考电阻值1" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE4F" ParameterName="METER8_WARNING_ANGLE" Description="表八报警角度值" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE50" ParameterName="METER8_STEP_TIME" Description="表八步进时间" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE51" ParameterName="METER8_FILTER_COEFFICIENT" Description="表八滤波系数" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE52" ParameterName="METER8_ANGLE_FACTOR" Description="表八角度因子" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE5A" ParameterName="METER8_WARNING_ANGLE_TOLERANCE" Description="表八报警角度容差" DataType="uint8" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="ODOTRIP">
+        <Parameter DID="0xFE00" ParameterName="ODO_VALUE1" Description="总里程整数部分" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE01" ParameterName="ODO_REST_PULSE1" Description="总里程小数部分" DataType="uint32" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE02" ParameterName="TRIP_A_VALUE1" Description="小计里程a整数部分" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE03" ParameterName="TRIP_A_REST_PULSE1" Description="小计里程a小数部分" DataType="uint32" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE04" ParameterName="TRIP_B_VALUE1" Description="小计里程b整数部分" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE05" ParameterName="TRIP_B_REST_PULSE1" Description="小计里程b小数部分" DataType="uint32" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE06" ParameterName="VEHICLE_MAINTENANCE_MILLEAGE1" Description="保养里程计数器" DataType="uint24" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="Private">
+        <Parameter DID="0xF1A4" ParameterName="SUPPLIERID" Description="SUPPLIERID" DataType="uint8" Value="0|0|0|0|0" Max="" Min=""/>
+        <Parameter DID="0xF1A2" ParameterName="HARDWARE_VERSION" Description="HARDWARE_VERSION" DataType="uint8" Value="0|0|0|0|0" Max="" Min=""/>
+        <Parameter DID="0xFE96" ParameterName="U8TBOXLOCKSTATE" Description="U8TBOXLOCKSTATE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF24A" ParameterName="VDR_ID1" Description="VDR_ID1" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF24B" ParameterName="VDR_ID2" Description="VDR_ID2" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF24C" ParameterName="VDR_ID3" Description="VDR_ID3" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF24D" ParameterName="VDR_ID4" Description="VDR_ID4" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF24E" ParameterName="VDR_ID5" Description="VDR_ID5" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF24F" ParameterName="VDR_ID6" Description="VDR_ID6" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF250" ParameterName="VDR_ID7" Description="VDR_ID7" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF251" ParameterName="CHASSIS1" Description="CHASSIS1" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF252" ParameterName="CHASSIS2" Description="CHASSIS2" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF253" ParameterName="CHASSIS3" Description="CHASSIS3" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF254" ParameterName="CHASSIS4" Description="CHASSIS4" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF255" ParameterName="CHASSIS5" Description="CHASSIS5" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF256" ParameterName="CHASSIS6" Description="CHASSIS6" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF257" ParameterName="CHASSIS7" Description="CHASSIS7" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF258" ParameterName="LIMP_LOCKFLAG5" Description="LIMP_LOCKFLAG5" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF259" ParameterName="LIMP_LOCKFLAG7" Description="LIMP_LOCKFLAG7" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF25B" ParameterName="IC_LOCKFLAG1" Description="IC_LOCKFLAG1" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF25C" ParameterName="IC_LOCKFLAG2" Description="IC_LOCKFLAG2" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF25D" ParameterName="IC_LOCKFLAG3" Description="IC_LOCKFLAG3" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF25A" ParameterName="LIMPRANGE" Description="LIMPRANGE" DataType="uint32" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF25E" ParameterName="LOCKFIRST" Description="LOCKFIRST" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF25F" ParameterName="RANDOMNUMBERFLAG" Description="RANDOMNUMBERFLAG" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF28D" ParameterName="U16HROVERTIMEMINUTECNT" Description="U16HROVERTIMEMINUTECNT" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF28E" ParameterName="U16HROVERTIMEMINUTECFG" Description="U16HROVERTIMEMINUTECFG" DataType="uint16" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF191" ParameterName="VEHICLE_MANUFACTURER_ECU_HARDWARE_NR" Description="VEHICLE_MANUFACTURER_ECU_HARDWARE_NR" DataType="uint8" Value="0|0|0|0|0|0|0|0|0|0|0|0|0" Max="" Min=""/>
+        <Parameter DID="0xF28F" ParameterName="INCE_AUTOPILOT_CFG" Description="赢彻自动驾驶配置" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xF19B" ParameterName="CALIBRATION_DATE" Description="CALIBRATION_DATE" DataType="uint8" Value="0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0" Max="" Min=""/>
+    </Group>
+    <Group Name="Selfsave">
+        <Parameter DID="0xFE9D" ParameterName="BAR_BAT_OIL_CHOOSE" Description="BAR_BAT_OIL_CHOOSE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE9E" ParameterName="TIME_TYPE" Description="TIME_TYPE" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE8E" ParameterName="TOTAL_FUEL_CONSUMPTION" Description="总计燃油消耗/燃气" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE8F" ParameterName="TRIP_FUEL_CONSUMPTION" Description="小计燃油消耗/燃气" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE90" ParameterName="OILBUFFER" Description="燃油BUFFER" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE91" ParameterName="ENGINEWORKTIME" Description="发动机工作时间" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE92" ParameterName="ENGINESTOPTIME" Description="发动机怠速时间" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE93" ParameterName="VEHICLEWORKTIME" Description="车辆运行时间" DataType="uint24" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE97" ParameterName="LCD_BRIGHTNESS_LEVEL" Description="LCD_BRIGHTNESS_LEVEL" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE98" ParameterName="LED_BRIGHTNESS_LEVEL" Description="LED_BRIGHTNESS_LEVEL" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE99" ParameterName="FAULT_CODE_DISP_ON_OFF" Description="FAULT_CODE_DISP_ON_OFF" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE9A" ParameterName="FUEL_CONSUMPTION_UNIT" Description="FUEL_CONSUMPTION_UNIT" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE9B" ParameterName="BAROMETRIC_UNIT" Description="BAROMETRIC_UNIT" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE9C" ParameterName="DISTANCE_UNIT" Description="DISTANCE_UNIT" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE94" ParameterName="TOTAL_FUEL_CONSUMPTION_TICKS" Description="总计燃油消耗/气耗小数部分" DataType="uint32" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFE95" ParameterName="TRIP_FUEL_CONSUMPTION_TICKS" Description="小计燃油消耗/气耗小数部分" DataType="uint32" Value="0" Max="" Min=""/>
+    </Group>
+    <Group Name="FunctionBLocks">
+        <Parameter DID="0x0100" ParameterName="Private_Parameter_Empty" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0101" ParameterName="Private_Parameter_Error" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0102" ParameterName="Private_EEprom_Error" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0103" ParameterName="Private_Mode_Unknown" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0104" ParameterName="Private_Speed_OverFreq" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0105" ParameterName="Private_Can0_Busoff" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0106" ParameterName="Private_Can1_Busoff" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0107" ParameterName="Private_Sys_OverLoadRate" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0108" ParameterName="Private_Rtc_Error" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0109" ParameterName="Private_Sys_UpdateError" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x010A" ParameterName="Private_Sys_WDGReset" Description="" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0170" ParameterName="VIDEO_DISPLAY" Description="视频显示： 0-普通视频显示，1-环景影像显示，2-右盲区显示" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0171" ParameterName="HD_VIDEO" Description="高清视频显示： 0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0172" ParameterName="PARK_AC" Description="驻车空调： 0-行车空调，1-行车+驻车空调" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0173" ParameterName="AC_CFG" Description="空调类型： 0-无空调，1-电动空调，2-自动空调" DataType="uint8" Value="0" Max="255" Min="0"/>
+        <Parameter DID="0x0174" ParameterName="SUNROOF_CFG" Description="天窗控制： 0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0175" ParameterName="REMOT_ACCELE_CFG" Description="远程油门：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0176" ParameterName="AEBS_CFG" Description="AEBS：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0177" ParameterName="LDWS_CFG" Description="LDWS：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0178" ParameterName="FATI_MONIT_CFG" Description="疲劳监控：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0179" ParameterName="BSD_CFG" Description="BSD：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x017A" ParameterName="EBI_CFG" Description="EBI：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x017B" ParameterName="ASR_CFG" Description="ASR：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x017C" ParameterName="REAR_LAMP_CFG" Description="后照灯：0-无，1-有" DataType="uint8" Value="" Max="" Min=""/>
+        <Parameter DID="0x017D" ParameterName="HAS_CFG" Description="坡道起步：0-无，1-有" DataType="uint8" Value="" Max="" Min=""/>
+        <Parameter DID="0x017E" ParameterName="MDTD_CFG" Description="主副油箱切换：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x017F" ParameterName="AMBIENT_LIGHT_CFG" Description="氛围灯开关：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0180" ParameterName="LKA_CFG" Description="LKA：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0181" ParameterName="DPK_CFG" Description="行车取力：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0182" ParameterName="PPK_CFG" Description="驻车取力：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0x0183" ParameterName="AIR_SUP_CFG" Description="空气悬架高度调节开关：0-无，1-有" DataType="uint8" Value="0" Max="" Min=""/>
+        <Parameter DID="0xFD00" ParameterName="UUID_CFG" Description="UUID_CFG" DataType="uint8" Value="0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0" Max="" Min=""/>
+    </Group>
+    <Group Name="IOCtrl">
+        <Parameter DID="0XFDA0" ParameterName="Diag_IOctrl_BacklightCtrl" Description="" DataType="uint8" Value="0|0" Max="255" Min="0"/>
+    </Group>
+</Project>
