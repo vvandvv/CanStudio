@@ -1,13 +1,12 @@
 # One-click build + publish.
-#   Source stays in this repo; the runnable program goes to the sibling
-#   folder "CanStudioApp" next to the repo (auto-adapts if you move the repo).
+#   Source stays in this repo; the runnable program goes to C:\Toolx\CanStudioApp.
 # Usage:
 #   .\publish.ps1                      framework-dependent (target needs .NET 8 Desktop Runtime x86)
 #   .\publish.ps1 -SelfContained       self-contained (no runtime needed, bigger)
 #   .\publish.ps1 -OutDir D:\CanStudio custom output directory
 
 param(
-    [string]$OutDir = (Join-Path $PSScriptRoot '..\CanStudioApp'),
+    [string]$OutDir = 'C:\Toolx\CanStudioApp',
     [switch]$SelfContained
 )
 
